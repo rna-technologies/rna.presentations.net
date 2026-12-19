@@ -31,9 +31,11 @@ namespace rna.Authentication.api.Controllers.Authorizations
         private AdminScope Admin => HttpContext.RequestServices.GetRequiredService<AdminScope>();
         private UserManager<User> Users => HttpContext.RequestServices.GetRequiredService<UserManager<User>>();
 
-        private async Task<User> ManagedUserAsync(string userId, string notFound)
+        /// <summary>A person they manage; to change their account, also one their admin rights let them change.</summary>
+        private async Task<User> ManagedUserAsync(string userId, string notFound, bool change = true)
         {
-            Admin.EnsureCanManageUser(userId);
+            if (change) Admin.EnsureCanManageAccount(userId);
+            else Admin.EnsureCanManageUser(userId);
             var user = await Users.FindByIdAsync(userId).ConfigureAwait(false);
             if (user is null || user.IsDeleted) this.ThrowException(notFound);
             return user!;
@@ -47,7 +49,7 @@ namespace rna.Authentication.api.Controllers.Authorizations
         }
 
         public override async Task<IActionResult> GetSelectedUser([FromQuery] string userId, [FromQuery] UrlQueryParams param)
-            => Ok((await ManagedUserAsync(userId, "The selected user is not available").ConfigureAwait(false)).Map<UserSignUpModel>());
+            => Ok((await ManagedUserAsync(userId, "The selected user is not available", change: false).ConfigureAwait(false)).Map<UserSignUpModel>());
 
         public override async Task<IActionResult> UpdateDefaultUser([FromBody] UserSignUpModel model)
         {
@@ -140,14 +142,28 @@ namespace rna.Authentication.api.Controllers.Authorizations
             [FromQuery] bool? setDefaultRole,
             [FromQuery] bool? hasPassword)
         {
+            Admin.Grants.EnsureCanAddPeople();
             return base.CreateDefaultUser(userModel.SetValue(u => u.RegisteredGroupId == SelectedGroupId.Value), setDefaultRole, hasPassword);
         }
 
-        //[HttpPut(Constants.ChangeUserPassword)]
-        //public override Task<IActionResult> ChangeUserPassword([FromBody] ChangeUserPasswordModel model)
-        //{
-        //    return base.ChangeUserPassword(model);
-        //}
+        // Passwords: the package changes any user's password; here only people whose account the administrator may change.
+        public override Task<IActionResult> ChangeUserPassword([FromBody] ChangeUserPasswordModel model)
+        {
+            Admin.EnsureCanManageAccount(model?.UserId);
+            return base.ChangeUserPassword(model);
+        }
+
+        public override Task<IActionResult> ResetUserPassword([FromBody] ResetUserPasswordModel model)
+        {
+            Admin.EnsureCanManageAccount(model?.UserId);
+            return base.ResetUserPassword(model);
+        }
+
+        public override Task<IActionResult> UploadDefaultUsers(CancellationToken cancellationToken)
+        {
+            Admin.Grants.EnsureCanAddPeople();
+            return base.UploadDefaultUsers(cancellationToken);
+        }
 
         //[HttpPut(Constants.ResetUserPassword)]
         //public override Task<IActionResult> ResetUserPassword([FromBody] ResetUserPasswordModel model)

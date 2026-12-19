@@ -99,6 +99,7 @@ public sealed class AccessService(AdminScope scope, AuthorizationAdminContext ad
     public int Pause(PauseAccessModel model)
     {
         var claims = Editable(model.ScopeClaimIds);
+        scope.Grants.EnsureCanPause(claims.Select(c => c.Id));
         foreach (var claim in claims) claim.IsAtive = !model.Paused;
         Db.SaveChanges();
 
@@ -127,6 +128,7 @@ public sealed class AccessService(AdminScope scope, AuthorizationAdminContext ad
             this.ThrowException("The end date must be in the future. To stop access now, pause it.");
         var claims = Editable(model.ScopeClaimIds);
         var ids = claims.Select(c => c.Id).ToList();
+        scope.Grants.EnsureCanPause(ids);
         var terms = ManagementTables.Read(() => admin.ScopeClaimTerms.Where(t => ids.Contains(t.ScopeClaimId)).ToDictionary(t => t.ScopeClaimId), null!);
         if (terms is null) this.ThrowException(ManagementTables.Missing);
         foreach (var id in ids) Upsert(terms!, id, model.ExpiresAt, model.Note);
@@ -170,10 +172,21 @@ public sealed class AccessService(AdminScope scope, AuthorizationAdminContext ad
         var existing = Db.Set<ScopeClaim>().AsNoTracking().Where(c => targets.Contains(c.UserId))
             .Select(c => new { c.UserId, c.AppId, c.GroupId, c.DepartmentId }).ToList();
 
+        // Lines the administrator could not give themselves are left out, and said so.
+        var refused = new Dictionary<string, string>();
+        foreach (var line in source)
+            if (scope.Grants.GiveProblem(line.AppId, line.GroupId, line.DepartmentId, line.RoleId) is { } problem)
+                refused[$"{line.AppId}:{line.GroupId}:{line.DepartmentId}"] = problem;
+
         var created = new List<ScopeClaim>();
         foreach (var userId in targets)
             foreach (var line in source)
             {
+                if (refused.ContainsKey($"{line.AppId}:{line.GroupId}:{line.DepartmentId}"))
+                {
+                    result.Skipped++;
+                    continue;
+                }
                 if (existing.Any(e => e.UserId == userId && e.AppId == line.AppId && e.GroupId == line.GroupId && e.DepartmentId == line.DepartmentId))
                 {
                     result.Skipped++;
@@ -183,6 +196,8 @@ public sealed class AccessService(AdminScope scope, AuthorizationAdminContext ad
                 result.Created++;
             }
 
+        foreach (var problem in refused.Values.Distinct())
+            result.Messages.Add($"Not copied: {problem}");
         if (source.Any(s => s.ApplyCustomClaims))
             result.Messages.Add("Custom permissions are not copied; the copies use their role's permissions.");
         Save(created, model.ExpiresAt, null);
@@ -199,6 +214,7 @@ public sealed class AccessService(AdminScope scope, AuthorizationAdminContext ad
         if (!Db.Set<Role>().Any(r => r.Id == model.RoleId && r.AppId == model.AppId)) this.ThrowException("The role is not a role of the selected app");
         if (!Db.Set<Department>().Any(d => d.Id == model.DepartmentId && d.GroupId == model.GroupId))
             this.ThrowException("The department is not a department of the selected group");
+        scope.Grants.EnsureCanGive(model.AppId, model.GroupId, model.DepartmentId, model.RoleId);
 
         var users = model.UserIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().ToList();
         if (users.Count == 0) this.ThrowException("Select at least one person");
@@ -217,6 +233,11 @@ public sealed class AccessService(AdminScope scope, AuthorizationAdminContext ad
             {
                 created.Add(NewClaim(userId, model.AppId, model.GroupId, model.DepartmentId, model.RoleId));
                 result.Created++;
+            }
+            else if (model.ReplaceRole && scope.Grants.ChangeRoleProblem(line.Id, model.RoleId) is { } problem)
+            {
+                result.Skipped++;
+                if (!result.Messages.Contains(problem)) result.Messages.Add(problem);
             }
             else if (model.ReplaceRole)
             {

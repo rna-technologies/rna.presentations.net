@@ -6,6 +6,8 @@
                          the columns that are filtered on are sized so they can be indexed.
     ScopeClaimTerms      End dates and notes of access lines (ScopeClaims).
     UserAccountStatuses  Accounts an administrator turned off, and offboarding.
+    GrantPolicies        Admin rights: what holders of an Authorization-app role may give to other people (RoleId),
+                         or that narrowed for one person (UserId). Rules is JSON.
 
     Until this script is run the API works as before: sign-in is not checked against UserAccountStatuses,
     and audit entries, end dates and holds cannot be saved (the activity pages say so).
@@ -70,5 +72,22 @@ BEGIN
         OffboardedAt       datetime2     NULL,
         OffboardedByUserId nvarchar(450) NULL
     );
+END
+GO
+
+IF OBJECT_ID(N'dbo.GrantPolicies', N'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.GrantPolicies
+    (
+        Id              int IDENTITY(1,1) NOT NULL CONSTRAINT PK_GrantPolicies PRIMARY KEY,
+        RoleId          int               NULL,
+        UserId          nvarchar(450)     NULL,
+        Rules           nvarchar(max)     NOT NULL,
+        UpdatedAt       datetime2         NOT NULL,
+        UpdatedByUserId nvarchar(450)     NULL,
+        CONSTRAINT CK_GrantPolicies_Owner CHECK ((RoleId IS NULL AND UserId IS NOT NULL) OR (RoleId IS NOT NULL AND UserId IS NULL))
+    );
+    CREATE UNIQUE INDEX UX_GrantPolicies_RoleId ON dbo.GrantPolicies (RoleId) WHERE RoleId IS NOT NULL;
+    CREATE UNIQUE INDEX UX_GrantPolicies_UserId ON dbo.GrantPolicies (UserId) WHERE UserId IS NOT NULL;
 END
 GO

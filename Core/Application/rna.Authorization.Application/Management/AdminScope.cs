@@ -1,14 +1,19 @@
 using rna.Core.Infrastructure.Extensions.Authorization;
 using rna.Core.Identity.Infrastructure.Services;
+using rna.Authorization.Application.Management.Grants;
 
 namespace rna.Authorization.Application.Management;
 
 /// <summary>
-/// What the signed-in administrator may manage. Power users manage everything; anyone else manages the groups they
-/// hold active access to in an app, and those groups' sub-groups (the rule the existing user list follows).
+/// What the signed-in administrator may manage. Power users manage everything. An administrator whose admin role has
+/// an admin-rights policy manages the groups of their Authorization-app access lines (and the groups under them), in
+/// the apps the policy covers. An admin role without a policy keeps today's rule: the groups they hold active access to
+/// in an app, and those groups' sub-groups.
 /// </summary>
-public sealed class AdminScope(IIdentityService identity)
+public sealed class AdminScope(IIdentityService identity, GrantService grants)
 {
+    public GrantService Grants => grants;
+
     private bool? isPowerUser;
     private readonly Dictionary<int, List<int>?> groups = [];
 
@@ -23,11 +28,15 @@ public sealed class AdminScope(IIdentityService identity)
     {
         if (IsPowerUser) return null;
         if (groups.TryGetValue(appId, out var known)) return known;
-        var mine = Db.Set<ScopeClaim>().AsNoTracking()
-            .Where(c => c.UserId == UserId && c.AppId == appId && c.IsAtive)
-            .Select(c => c.GroupId).Distinct().ToList();
-        var ids = mine.Count == 0 ? [] : identity.GetChildrenGroups(mine, includeMainGroups: true).Select(g => g.Id).ToList();
-        return groups[appId] = ids;
+        var ids = new HashSet<int>(grants.GovernedGroups(appId));
+        if (grants.LegacyAnywhere)
+        {
+            var mine = Db.Set<ScopeClaim>().AsNoTracking()
+                .Where(c => c.UserId == UserId && c.AppId == appId && c.IsAtive)
+                .Select(c => c.GroupId).Distinct().ToList();
+            if (mine.Count > 0) ids.UnionWith(identity.GetChildrenGroups(mine, includeMainGroups: true).Select(g => g.Id).ToList());
+        }
+        return groups[appId] = ids.ToList();
     }
 
     /// <summary>Apps the administrator may manage.</summary>
@@ -35,8 +44,10 @@ public sealed class AdminScope(IIdentityService identity)
     {
         var apps = Db.Set<App>().AsNoTracking();
         if (IsPowerUser) return apps;
+        var governed = grants.GovernedApps().ToList();
+        if (!grants.LegacyAnywhere) return apps.Where(a => governed.Contains(a.Id));
         var mine = Db.Set<ScopeClaim>().Where(c => c.UserId == UserId && c.IsAtive).Select(c => c.AppId);
-        return apps.Where(a => mine.Contains(a.Id));
+        return apps.Where(a => mine.Contains(a.Id) || governed.Contains(a.Id));
     }
 
     /// <summary>Access lines the administrator may see and change.</summary>
@@ -68,6 +79,14 @@ public sealed class AdminScope(IIdentityService identity)
         if (IsPowerUser) return users;
         var visible = Claims().Select(c => c.UserId);
         return users.Where(u => visible.Contains(u.Id) || !u.ScopeClaims.Any() || u.Id == UserId);
+    }
+
+    /// <summary>A person they manage, whose account their admin rights let them change.</summary>
+    public User EnsureCanManageAccount(string? userId)
+    {
+        var user = EnsureCanManageUser(userId);
+        grants.EnsureCanManageAccount(user.Id);
+        return user;
     }
 
     public User EnsureCanManageUser(string? userId)

@@ -9,6 +9,7 @@ namespace rna.Authentication.api.Controllers.Authorizations
     [ApiController]
     [AllowParentGroupEdits]
     [AllowAnyDocumentCategory]
+    [rna.Authorization.Application.Management.Grants.RoleEditing]
     public class DocumentController : RnaBaseController
     {
         public DocumentController()

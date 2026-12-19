@@ -27,4 +27,13 @@ public class ManagementSettings
 
     /// <summary>How often access end dates are checked, in minutes.</summary>
     public int ExpiryCheckMinutes { get; set; } = 5;
+
+    /// <summary>
+    /// Admin rights for Authorization-app roles with no policy yet: "until-set" (default) keeps today's behaviour for
+    /// them; "strict" gives them nothing until a power user sets a policy.
+    /// </summary>
+    public string AdminRightsMode { get; set; } = "until-set";
+
+    /// <summary>The name of the Authorization app (used when a request does not say which app it comes from).</summary>
+    public string AuthorizationAppName { get; set; } = "Authorization";
 }

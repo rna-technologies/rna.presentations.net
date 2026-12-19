@@ -30,3 +30,18 @@ public class UserAccountStatus
     public DateTime? OffboardedAt { get; set; }
     public string? OffboardedByUserId { get; set; }
 }
+
+/// <summary>
+/// An "admin rights" policy (see Grants/GrantRules): on a role of the Authorization app (RoleId), or narrowing it for one
+/// person (UserId). One of the two is set.
+/// </summary>
+public class GrantPolicy
+{
+    public int Id { get; set; }
+    public int? RoleId { get; set; }
+    public string? UserId { get; set; }
+    /// <summary>GrantRules as JSON.</summary>
+    public string Rules { get; set; } = "{}";
+    public DateTime UpdatedAt { get; set; }
+    public string? UpdatedByUserId { get; set; }
+}

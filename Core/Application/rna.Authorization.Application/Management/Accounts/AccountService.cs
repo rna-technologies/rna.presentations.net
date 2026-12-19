@@ -185,7 +185,7 @@ public sealed class AccountService(AdminScope scope, AuthorizationAdminContext a
     public void SetDisabled(AccountStatusModel model)
     {
         ManagementTables.Ensure(admin);
-        var user = scope.EnsureCanManageUser(model.UserId);
+        var user = scope.EnsureCanManageAccount(model.UserId);
         if (user.Id == scope.UserId && model.Disabled) this.ThrowException("You cannot disable your own account.");
         if (model.Disabled && scope.Identity.Configuration.VerifyIsPowerUser(user.Id) && !scope.IsPowerUser)
             this.ThrowException("Only a power user can disable a power user.");
@@ -207,7 +207,7 @@ public sealed class AccountService(AdminScope scope, AuthorizationAdminContext a
 
     public async Task Unlock(string userId)
     {
-        var user = scope.EnsureCanManageUser(userId);
+        var user = scope.EnsureCanManageAccount(userId);
         var manager = scope.Identity.UserManager;
         await manager.SetLockoutEndDateAsync(user, null).ConfigureAwait(false);
         await manager.ResetAccessFailedCountAsync(user).ConfigureAwait(false);
@@ -215,7 +215,7 @@ public sealed class AccountService(AdminScope scope, AuthorizationAdminContext a
 
     public void RequirePasswordChange(string userId, bool required)
     {
-        var user = scope.EnsureCanManageUser(userId);
+        var user = scope.EnsureCanManageAccount(userId);
         user.NextLoginChangePassword = required;
         Db.SaveChanges();
     }
@@ -224,11 +224,13 @@ public sealed class AccountService(AdminScope scope, AuthorizationAdminContext a
     public OffboardResult Offboard(OffboardModel model)
     {
         ManagementTables.Ensure(admin);
-        var user = scope.EnsureCanManageUser(model.UserId);
+        var user = scope.EnsureCanManageAccount(model.UserId);
         if (user.Id == scope.UserId) this.ThrowException("You cannot offboard yourself.");
         var result = new OffboardResult();
 
-        var claims = scope.Claims().Where(c => c.UserId == user.Id && c.IsAtive).ToList();
+        // Only the lines their admin rights let them pause.
+        var claims = scope.Claims().Where(c => c.UserId == user.Id && c.IsAtive).ToList()
+            .Where(c => scope.Grants.PauseProblem(c.Id) is null).ToList();
         foreach (var c in claims) c.IsAtive = false;
         result.PausedAccess = claims.Count;
 

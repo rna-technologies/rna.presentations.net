@@ -2,6 +2,10 @@
 using Microsoft.Extensions.DependencyInjection;
 using rna.Authorization.Application.Management.Access;
 using rna.Authorization.Application.Management.Audit;
+using rna.Authorization.Application.Management;
+using rna.Exceptions.Extensions;
+using rna.Authorization.Application.Management.Grants;
+using ScopeModels = rna.Core.Base.Infrastructure.Model.ScopeModels;
 using rna.Core.Infrastructure.Logics.ScopeClaims;
 using rna.Core.Infrastructure.Logics.ScopeClaims.Models;
 
@@ -35,15 +39,25 @@ namespace rna.Authentication.api.Controllers.Authorizations
         }
 
 
+        // Pickers for "Give access". When admin rights limit the administrator, they offer only what the rights allow;
+        // otherwise they are the existing pickers, unchanged.
+        private GrantPolicyService Policy => HttpContext.RequestServices.GetRequiredService<GrantPolicyService>();
+        private GrantService Grants => HttpContext.RequestServices.GetRequiredService<GrantService>();
+        private AdminScope Admin => HttpContext.RequestServices.GetRequiredService<AdminScope>();
+
         [HttpGet("logged-user-apps")]
         public async Task<IActionResult> GeLoggerScopeApps([FromQuery] UrlQueryParams param)
         {
+            if (Policy.PickersLimited)
+                return Ok(await Policy.PickerApps().ToPageableAsync<ScopeModels.AppModel>(Identity.DbContext(), param).ConfigureAwait(false));
             return Ok(await Mediator.Send(new GetLoggerScopeAppPage { Params = param }).ConfigureAwait(false));
         }
 
         [HttpGet("logged-user-groups")]
         public async Task<IActionResult> GeLoggerScopeGroups([FromQuery] int appId, [FromQuery] UrlQueryParams param)
         {
+            if (Policy.PickersLimited)
+                return Ok(Policy.PickerGroups(appId).Map<ScopeModels.GroupModel>().ToPageable(Identity.DbContext(), param));
             return Ok(await Mediator.Send(new GetLoggerScopeGroupPage
             {
                 AppId = appId,
@@ -54,6 +68,16 @@ namespace rna.Authentication.api.Controllers.Authorizations
         [HttpGet("logged-user-account-types")]
         public async Task<IActionResult> GetLoggerAccountTypes([FromQuery] int appId, [FromQuery] int groupId, [FromQuery] UrlQueryParams param)
         {
+            if (Policy.PickersLimited && Policy.PickerDepartments(appId, groupId) is { } departments)
+            {
+                var search = param.Search();
+                var rows = departments
+                    .Where(d => search is null || d.Name.Contains(search, StringComparison.OrdinalIgnoreCase))
+                    .OrderBy(d => d.Name)
+                    .Select(d => new DepartmentModel { Id = d.Id, Name = d.Name, Description = d.Description, GroupId = d.GroupId })
+                    .ToList();
+                return Ok(rows.Skip(PageExtensions.Skip(param)).Take(PageExtensions.PageSize(param)).ToPage(rows.Count, param));
+            }
             return Ok(await Mediator.Send(new GetLoggerScopeDepartmentPage
             {
                 AppId = appId,
@@ -63,8 +87,10 @@ namespace rna.Authentication.api.Controllers.Authorizations
         }
 
         [HttpGet("logged-user-roles")]
-        public async Task<IActionResult> GetLoggerScopeRoles([FromQuery] int appId, [FromQuery] UrlQueryParams param)
+        public async Task<IActionResult> GetLoggerScopeRoles([FromQuery] int appId, [FromQuery] UrlQueryParams param, [FromQuery] int? groupId = null)
         {
+            if (Policy.PickersLimited)
+                return Ok(Policy.PickerRoles(appId, groupId).ToPageable<RoleModel>(Identity.DbContext(), param));
             return Ok(await Mediator.Send(new GetLoggerScopeRolePage
             {
                 AppId = appId,
@@ -75,6 +101,7 @@ namespace rna.Authentication.api.Controllers.Authorizations
         [HttpPost]
         public async Task<IActionResult> Post([FromBody] ScopeClaimModel model)
         {
+            if (model is not null) Grants.EnsureCanGive(model.AppId, model.GroupId, model.DepartmentId, model.RoleId);
             await Mediator.Send(new CreateScopeClaim
             {
                 Model = model
@@ -86,6 +113,10 @@ namespace rna.Authentication.api.Controllers.Authorizations
         [HttpPut]
         public async Task<IActionResult> Put([FromQuery] bool? isActive, [FromQuery] int scopeClaimId, [FromQuery] int roleId)
         {
+            EnsureVisible(scopeClaimId);
+            var current = Identity.DbContext().Set<RoleClaim>().AsNoTracking().Where(r => r.ScopeClaimId == scopeClaimId).Select(r => r.RoleId).FirstOrDefault();
+            if (current != roleId) Grants.EnsureCanChangeRole(scopeClaimId, roleId);
+            if (isActive is not null) Grants.EnsureCanPause([scopeClaimId]);
             await Mediator.Send(new UpdateScopeClaim
             {
                 ScopeClaimId = scopeClaimId,
@@ -99,6 +130,8 @@ namespace rna.Authentication.api.Controllers.Authorizations
         [HttpDelete]
         public async Task<IActionResult> Delete([FromQuery] int id)
         {
+            EnsureVisible(id);
+            Grants.EnsureCanRemove(id);
             await Mediator.Send(new DeleteScopeClaim { Id = id }).ConfigureAwait(false);
             return NoContent();
         }
@@ -137,5 +170,25 @@ namespace rna.Authentication.api.Controllers.Authorizations
 
         [HttpPost("bulk")]
         public IActionResult PostBulk([FromBody] BulkGrantModel model) => Ok(Access.BulkGrant(model));
+
+        /// <summary>A person's own permissions on one access line (instead of their role's, document by document).</summary>
+        [HttpGet("own-permissions")]
+        public IActionResult GetOwnPermissions([FromQuery] int scopeClaimId)
+            => Ok(HttpContext.RequestServices.GetRequiredService<OwnPermissionsService>().Get(scopeClaimId));
+
+        [HttpPut("own-permissions")]
+        public IActionResult PutOwnPermissions([FromBody] SaveOwnPermissionsModel model)
+        {
+            HttpContext.RequestServices.GetRequiredService<OwnPermissionsService>().Save(model);
+            return NoContent();
+        }
+
+        /// <summary>The line must be one the administrator manages (power users: any).</summary>
+        private void EnsureVisible(int scopeClaimId)
+        {
+            if (Admin.IsPowerUser) return;
+            if (!Admin.Claims().Any(c => c.Id == scopeClaimId))
+                this.ThrowException("The access line could not be found, or you do not manage it.");
+        }
     }
 }

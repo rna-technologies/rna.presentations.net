@@ -13,6 +13,7 @@ public class AuthorizationAdminContext(DbContextOptions<AuthorizationAdminContex
     public DbSet<AuditEntry> AuditEntries { get; set; } = null!;
     public DbSet<ScopeClaimTerm> ScopeClaimTerms { get; set; } = null!;
     public DbSet<UserAccountStatus> UserAccountStatuses { get; set; } = null!;
+    public DbSet<GrantPolicy> GrantPolicies { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -31,6 +32,12 @@ public class AuthorizationAdminContext(DbContextOptions<AuthorizationAdminContex
             b.Property(e => e.Reason).HasMaxLength(500);
             b.Property(e => e.DisabledByUserId).HasMaxLength(450);
             b.Property(e => e.OffboardedByUserId).HasMaxLength(450);
+        });
+        builder.Entity<GrantPolicy>(b =>
+        {
+            b.ToTable("GrantPolicies").HasKey(e => e.Id);
+            b.Property(e => e.UserId).HasMaxLength(450);
+            b.Property(e => e.UpdatedByUserId).HasMaxLength(450);
         });
 
 

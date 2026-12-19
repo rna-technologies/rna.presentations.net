@@ -29,6 +29,7 @@ public sealed class RoleAdminService(AdminScope scope)
     /// <summary>A new role with the same documents and permissions.</summary>
     public int Copy(CopyRoleModel model)
     {
+        scope.Grants.EnsureCanEditRoles();
         var source = Find(model.RoleId);
         var name = model.Name?.Trim();
         if (string.IsNullOrEmpty(name)) this.ThrowException("Give the new role a name");
@@ -79,6 +80,7 @@ public sealed class RoleAdminService(AdminScope scope)
     /// </summary>
     public DeleteRoleResult Delete(int roleId, int? moveToRoleId)
     {
+        scope.Grants.EnsureCanEditRoles();
         var role = Find(roleId);
         var result = new DeleteRoleResult();
         var holders = Db.Set<RoleClaim>().Where(r => r.RoleId == role.Id).ToList();

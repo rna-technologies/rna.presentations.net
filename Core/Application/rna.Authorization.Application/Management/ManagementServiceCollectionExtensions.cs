@@ -48,6 +48,9 @@ public static class ManagementServiceCollectionExtensions
             });
 
         services.AddScoped<AdminScope>();
+        services.AddScoped<Grants.GrantService>();
+        services.AddScoped<Grants.GrantPolicyService>();
+        services.AddScoped<Access.OwnPermissionsService>();
         services.AddScoped<AccessService>();
         services.AddScoped<AccountService>();
         services.AddHttpContextAccessor();
