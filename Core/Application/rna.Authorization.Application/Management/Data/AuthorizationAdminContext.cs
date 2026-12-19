@@ -6,10 +6,15 @@ namespace rna.Authorization.Application.Management.Data;
 
 /// <summary>
 /// The tables this API owns in the identity database: the audit trail (same table and shape as the Inventory's
-/// AuditEntries) and the management tables. Created by Management/Sql/AuthorizationManagement.sql.
+/// AuditEntries) and the management tables. Created by the migrations in rna.Authentication.api/Migrations/AuthorizationAdmin
+/// (their own history table, apart from the identity context's), or by AuthorizationManagement.sql: both create the same
+/// tables and each skips what already exists.
 /// </summary>
 public class AuthorizationAdminContext(DbContextOptions<AuthorizationAdminContext> options) : DbContext(options), IRnaAuditEntryDbContext
 {
+    /// <summary>The migrations history of this context (the identity context keeps __EFMigrationsHistory).</summary>
+    public const string MigrationsHistoryTable = "__AuthorizationAdminMigrationsHistory";
+
     public DbSet<AuditEntry> AuditEntries { get; set; } = null!;
     public DbSet<ScopeClaimTerm> ScopeClaimTerms { get; set; } = null!;
     public DbSet<UserAccountStatus> UserAccountStatuses { get; set; } = null!;
@@ -17,13 +22,28 @@ public class AuthorizationAdminContext(DbContextOptions<AuthorizationAdminContex
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
-        builder.Entity<AuditEntry>().ToTable("AuditEntries").HasKey(e => e.Id);
+        builder.Entity<AuditEntry>(b =>
+        {
+            b.ToTable("AuditEntries");
+            b.HasKey(e => e.Id).IsClustered(false);
+            // The columns that are filtered on are sized so they can be indexed.
+            b.Property(e => e.UserId).HasMaxLength(450);
+            b.Property(e => e.EntityName).HasMaxLength(450);
+            b.Property(e => e.State).HasMaxLength(50);
+            b.Property(e => e.TraceId).HasMaxLength(450);
+            b.HasIndex(e => e.StartTime).IsClustered().HasDatabaseName("CIX_AuditEntries_StartTime");
+            b.HasIndex(e => new { e.UserId, e.StartTime }).IncludeProperties(e => new { e.State, e.EntityName, e.Succeeded }).HasDatabaseName("IX_AuditEntries_UserId_StartTime");
+            b.HasIndex(e => new { e.EntityName, e.StartTime }).IncludeProperties(e => new { e.UserId, e.State, e.Succeeded }).HasDatabaseName("IX_AuditEntries_EntityName_StartTime");
+            b.HasIndex(e => e.TraceId).HasDatabaseName("IX_AuditEntries_TraceId");
+        });
         builder.Entity<ScopeClaimTerm>(b =>
         {
             b.ToTable("ScopeClaimTerms").HasKey(e => e.ScopeClaimId);
             b.Property(e => e.ScopeClaimId).ValueGeneratedNever();
             b.Property(e => e.Note).HasMaxLength(500);
             b.Property(e => e.SetByUserId).HasMaxLength(450);
+            // No foreign key to ScopeClaims: removing an access line must keep working exactly as before.
+            b.HasIndex(e => e.ExpiresAt).HasFilter("[ExpiresAt] IS NOT NULL AND [ExpiredAt] IS NULL").HasDatabaseName("IX_ScopeClaimTerms_ExpiresAt");
         });
         builder.Entity<UserAccountStatus>(b =>
         {
@@ -32,12 +52,17 @@ public class AuthorizationAdminContext(DbContextOptions<AuthorizationAdminContex
             b.Property(e => e.Reason).HasMaxLength(500);
             b.Property(e => e.DisabledByUserId).HasMaxLength(450);
             b.Property(e => e.OffboardedByUserId).HasMaxLength(450);
+            b.Property(e => e.IsDisabled).HasDefaultValue(false);
         });
         builder.Entity<GrantPolicy>(b =>
         {
-            b.ToTable("GrantPolicies").HasKey(e => e.Id);
+            b.ToTable("GrantPolicies", t => t.HasCheckConstraint("CK_GrantPolicies_Owner",
+                "([RoleId] IS NULL AND [UserId] IS NOT NULL) OR ([RoleId] IS NOT NULL AND [UserId] IS NULL)"));
+            b.HasKey(e => e.Id);
             b.Property(e => e.UserId).HasMaxLength(450);
             b.Property(e => e.UpdatedByUserId).HasMaxLength(450);
+            b.HasIndex(e => e.RoleId).IsUnique().HasFilter("[RoleId] IS NOT NULL").HasDatabaseName("UX_GrantPolicies_RoleId");
+            b.HasIndex(e => e.UserId).IsUnique().HasFilter("[UserId] IS NOT NULL").HasDatabaseName("UX_GrantPolicies_UserId");
         });
 
 

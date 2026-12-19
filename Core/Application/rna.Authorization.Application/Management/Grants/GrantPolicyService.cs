@@ -135,7 +135,7 @@ public sealed class GrantPolicyService(AdminScope scope, AuthorizationAdminConte
     public void SaveRole(SaveRolePolicyModel model)
     {
         if (!scope.IsPowerUser) this.ThrowException("Only power users set the admin rights of a role.");
-        ManagementTables.Ensure(admin);
+        ManagementTables.EnsureGrantPolicies(admin);
         AdminRole(model.RoleId);
         var rules = Validate(model.Rules);
         var row = admin.GrantPolicies.FirstOrDefault(p => p.RoleId == model.RoleId);
@@ -150,7 +150,7 @@ public sealed class GrantPolicyService(AdminScope scope, AuthorizationAdminConte
     public void RemoveRole(int roleId)
     {
         if (!scope.IsPowerUser) this.ThrowException("Only power users set the admin rights of a role.");
-        ManagementTables.Ensure(admin);
+        ManagementTables.EnsureGrantPolicies(admin);
         var row = admin.GrantPolicies.FirstOrDefault(p => p.RoleId == roleId);
         if (row is null) return;
         admin.GrantPolicies.Remove(row);
@@ -197,7 +197,7 @@ public sealed class GrantPolicyService(AdminScope scope, AuthorizationAdminConte
     {
         var user = scope.EnsureCanManageUser(model.UserId);
         Grants.EnsureCanSetPersonPolicy(user.Id);
-        ManagementTables.Ensure(admin);
+        ManagementTables.EnsureGrantPolicies(admin);
         var row = admin.GrantPolicies.FirstOrDefault(p => p.UserId == user.Id);
         if (model.Rules is null)
         {

@@ -33,6 +33,8 @@ public static class ManagementServiceCollectionExtensions
         services.AddDbContext<AuthorizationAdminContext>((sp, options) =>
         {
             options.Build<AuthorizationAdminContext>(sp, builder.Configuration, settings.ConnectionKey);
+            // Its migrations keep their own history, apart from the identity context's __EFMigrationsHistory.
+            options.UseSqlServer(sql => sql.MigrationsHistoryTable(AuthorizationAdminContext.MigrationsHistoryTable));
             if (settings.EnableAuditLogging && connection?.EnableAuditLogging != true)
                 options.AddInterceptors(new RnaAuditEntryInterceptor<AuthorizationAdminContext>(sp));
         });

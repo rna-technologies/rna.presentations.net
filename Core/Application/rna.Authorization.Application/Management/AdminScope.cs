@@ -152,5 +152,12 @@ public static class ManagementTables
             admin.ThrowException(Missing);
     }
 
+    /// <summary>The admin-rights table, added to the script later: a database set up with an earlier script lacks it.</summary>
+    public static void EnsureGrantPolicies(Data.AuthorizationAdminContext admin)
+    {
+        if (!Read(() => { _ = admin.GrantPolicies.Any(); return true; }, false))
+            admin.ThrowException("The admin rights table has not been created. Run AuthorizationManagement.sql again on the identity database (it only adds what is missing).");
+    }
+
     public const string Missing = "The authorization management tables have not been created. Run AuthorizationManagement.sql on the identity database.";
 }

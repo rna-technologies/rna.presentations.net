@@ -2,6 +2,10 @@
     Authorization management tables, in the identity database (the database of "DefaultIdentityConnection").
     Safe to run more than once: each object is created only when it is missing. Nothing existing is changed.
 
+    The EF migration 20261219203550_AuthorizationAdminInitial (AuthorizationAdminContext, Migrations/AuthorizationAdmin)
+    creates the same tables and also skips the ones that exist. Use either; running both is harmless:
+      dotnet ef database update --project rna.Authentication.api --context AuthorizationAdminContext
+
     AuditEntries         The activity log. Same columns as the Inventory's AuditEntries table (rna AuditEntry);
                          the columns that are filtered on are sized so they can be indexed.
     ScopeClaimTerms      End dates and notes of access lines (ScopeClaims).
