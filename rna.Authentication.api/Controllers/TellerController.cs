@@ -1,4 +1,5 @@
-﻿using rna.Authorization.Application.Tellers;
+﻿using Microsoft.Extensions.DependencyInjection;
+using rna.Authorization.Application.Tellers;
 
 namespace rna.Authentication.api.Controllers
 {
@@ -14,9 +15,15 @@ namespace rna.Authentication.api.Controllers
         {
             return userId != null
             ? Ok(await Mediator.Send(new GetTellerableUser { UserId = userId }).ConfigureAwait(false))
-            : Ok(await Mediator.Send(new GetTellerableUserPage { Params = param }).ConfigureAwait(false));
+            : Ok(await Mediator.Send(new GetTellerableUserPage { Params = param, AppId = appId }).ConfigureAwait(false));
         }
 
+
+        /// <summary>The tellers of an app, with whether their register is open.</summary>
+        [HttpGet("registered")]
+        [AllowAnyDocumentCategory]
+        public IActionResult GetRegistered([FromQuery] int? appId, [FromQuery] UrlQueryParams param)
+            => Ok(HttpContext.RequestServices.GetRequiredService<rna.Authorization.Application.Management.Accounts.TellerAdminService>().Tellers(appId, param));
         [HttpPost]
         [AllowAnyDocumentCategory]
         public async Task<IActionResult> CreateAction([FromQuery] string userId, [FromQuery] int? appId)

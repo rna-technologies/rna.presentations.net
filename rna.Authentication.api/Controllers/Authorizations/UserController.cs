@@ -1,4 +1,9 @@
-﻿//using Authorization.Application.Logics.Users.Models.EditModels;
+﻿using System.Text;
+using Microsoft.Extensions.DependencyInjection;
+using rna.Authorization.Application.Management.Access;
+using rna.Authorization.Application.Management.Accounts;
+using rna.Authorization.Application.Management.Audit;
+//using Authorization.Application.Logics.Users.Models.EditModels;
 using rna.Core.Base.Infrastructure;
 using rna.Core.Infrastructure.Logics.Users.Models.EditModels;
 using rna.Exceptions.Extensions;
@@ -93,5 +98,74 @@ namespace rna.Authentication.api.Controllers.Authorizations
         //{
         //    return base.ResetUserPassword(model);
         //}
+
+        // Management ---------------------------------------------------------------------------------------------
+        // Same document (User) and operations as the rest of this controller: GET reads, PUT updates, POST creates.
+
+        private AccountService Accounts => HttpContext.RequestServices.GetRequiredService<AccountService>();
+
+        /// <summary>Users with their status: turned off, locked, access count, last sign-in.</summary>
+        [HttpGet("directory")]
+        [AllowAnyDocumentCategory]
+        public IActionResult GetDirectory([FromQuery] AccountFilter filter, [FromQuery] UrlQueryParams param)
+            => Ok(Accounts.Directory(filter, param));
+
+        [HttpGet("directory/export")]
+        [AllowAnyDocumentCategory]
+        public IActionResult ExportDirectory([FromQuery] AccountFilter filter, [FromQuery] string searchValue)
+        {
+            var sb = new StringBuilder("Name,User name,Email,Phone,Status,Access lines,Active lines,Teller,Must change password,Last sign-in (UTC)\n");
+            foreach (var u in Accounts.All(filter, searchValue))
+            {
+                var status = u.IsDisabled ? "Turned off" : u.LockedUntil != null ? "Locked" : "Active";
+                sb.AppendLine(string.Join(',', new[] { u.FullName, u.UserName, u.Email, u.PhoneNumber, status, u.AccessCount.ToString(), u.ActiveAccessCount.ToString(),
+                    u.IsTellerable ? "Yes" : "No", u.PasswordChangeRequired ? "Yes" : "No", u.LastSignIn?.ToString("yyyy-MM-dd HH:mm") }.Select(ActivityService.CsvCell)));
+            }
+            return File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray(), "text/csv", $"users-{DateTime.UtcNow:yyyyMMdd}.csv");
+        }
+
+        [HttpGet("account")]
+        [AllowAnyDocumentCategory]
+        public IActionResult GetAccount([FromQuery] string userId) => Ok(Accounts.Account(userId));
+
+        /// <summary>Turns sign-in off or on for a user (an administrator's hold; nothing is deleted).</summary>
+        [HttpPut("account-status")]
+        [AllowAnyDocumentCategory]
+        public IActionResult PutAccountStatus([FromBody] AccountStatusModel model)
+        {
+            Accounts.SetDisabled(model);
+            return NoContent();
+        }
+
+        [HttpPut("unlock")]
+        [AllowAnyDocumentCategory]
+        public async Task<IActionResult> PutUnlock([FromQuery] string userId)
+        {
+            await Accounts.Unlock(userId).ConfigureAwait(false);
+            return NoContent();
+        }
+
+        [HttpPut("password-change")]
+        [AllowAnyDocumentCategory]
+        public IActionResult PutPasswordChange([FromQuery] string userId, [FromQuery] bool required = true)
+        {
+            Accounts.RequirePasswordChange(userId, required);
+            return NoContent();
+        }
+
+        /// <summary>When someone leaves: sign-in off, access paused, teller rights removed.</summary>
+        [HttpPost("offboard")]
+        [AllowAnyDocumentCategory]
+        public IActionResult PostOffboard([FromBody] OffboardModel model) => Ok(Accounts.Offboard(model));
+
+        [HttpGet("sign-ins")]
+        [AllowAnyDocumentCategory]
+        public IActionResult GetSignIns([FromQuery] string userId, [FromQuery] UrlQueryParams param) => Ok(Accounts.SignIns(userId, param));
+
+        /// <summary>What the user can open and do in one app, group and department.</summary>
+        [HttpGet("permissions")]
+        [AllowAnyDocumentCategory]
+        public IActionResult GetPermissions([FromQuery] string userId, [FromQuery] int appId, [FromQuery] int groupId, [FromQuery] int departmentId)
+            => Ok(HttpContext.RequestServices.GetRequiredService<AccessService>().Effective(userId, appId, groupId, departmentId));
     }
 }

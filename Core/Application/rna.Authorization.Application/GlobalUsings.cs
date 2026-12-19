@@ -3,7 +3,7 @@ global using Microsoft.EntityFrameworkCore;
 global using Microsoft.AspNetCore.Mvc;
 global using System.Linq;
 global using System.Threading.Tasks;
-global using MediatR;
+global using rna.Core.Mediator;
 global using rna.Filters.Models;
 global using rna.Core.Identity.Domain;
 global using rna.Filters.Extensions;

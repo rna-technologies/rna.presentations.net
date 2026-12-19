@@ -1,5 +1,5 @@
 ﻿using Autofac;
-using MediatR;
+using rna.Core.Mediator;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
@@ -42,13 +42,10 @@ namespace rna.Authentication.api
                 //ModelBuilder = modelBuilder
             });
 
-            services.AddMediatR(o =>
-            {
-                o.RegisterServicesFromAssemblies(
-                    typeof(VerifyUserEmailHandler).GetTypeInfo().Assembly,
-                    typeof(GetRegisterableTellerPage).GetTypeInfo().Assembly
-                    );
-            });
+            // Not used at run time (Program.cs builds the app with RnaWebApplication); kept compiling.
+            services.AddMediator(
+                typeof(VerifyUserEmailHandler).GetTypeInfo().Assembly,
+                typeof(GetRegisterableTellerPage).GetTypeInfo().Assembly);
 
             services.AddAuthorization();
 

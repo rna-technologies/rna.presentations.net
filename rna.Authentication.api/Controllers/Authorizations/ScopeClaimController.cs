@@ -1,4 +1,8 @@
-﻿using rna.Core.Infrastructure.Logics.ScopeClaims;
+﻿using System.Text;
+using Microsoft.Extensions.DependencyInjection;
+using rna.Authorization.Application.Management.Access;
+using rna.Authorization.Application.Management.Audit;
+using rna.Core.Infrastructure.Logics.ScopeClaims;
 using rna.Core.Infrastructure.Logics.ScopeClaims.Models;
 
 namespace rna.Authentication.api.Controllers.Authorizations
@@ -98,5 +102,40 @@ namespace rna.Authentication.api.Controllers.Authorizations
             await Mediator.Send(new DeleteScopeClaim { Id = id }).ConfigureAwait(false);
             return NoContent();
         }
+
+        // Management ---------------------------------------------------------------------------------------------
+
+        private AccessService Access => HttpContext.RequestServices.GetRequiredService<AccessService>();
+
+        /// <summary>Access lines: who has access where, with which role, paused or ending.</summary>
+        [HttpGet("lines")]
+        public IActionResult GetLines([FromQuery] AccessFilter filter, [FromQuery] UrlQueryParams param) => Ok(Access.Lines(filter, param));
+
+        [HttpGet("lines/export")]
+        public IActionResult ExportLines([FromQuery] AccessFilter filter, [FromQuery] string searchValue)
+        {
+            var sb = new StringBuilder("Name,User name,Email,App,Group,Department,Role,Status,Custom permissions,Ends (UTC),Note\n");
+            foreach (var l in Access.AllLines(filter, searchValue))
+            {
+                var status = !l.IsActive ? (l.ExpiredAt != null ? "Ended" : "Paused") : !l.RoleActive ? "Role off" : "Active";
+                sb.AppendLine(string.Join(',', new[] { l.FullName, l.UserName, l.Email, l.AppName, l.GroupName, l.DepartmentName, l.RoleName, status,
+                    l.CustomPermissions ? "Yes" : "No", l.ExpiresAt?.ToString("yyyy-MM-dd HH:mm"), l.Note }.Select(ActivityService.CsvCell)));
+            }
+            return File(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray(), "text/csv", $"access-{DateTime.UtcNow:yyyyMMdd}.csv");
+        }
+
+        /// <summary>Pauses or resumes access lines; nothing is deleted.</summary>
+        [HttpPut("pause")]
+        public IActionResult PutPause([FromBody] PauseAccessModel model) => Ok(new { Changed = Access.Pause(model) });
+
+        /// <summary>Sets or removes the end date of access lines.</summary>
+        [HttpPut("term")]
+        public IActionResult PutTerm([FromBody] AccessTermModel model) => Ok(new { Changed = Access.SetTerm(model) });
+
+        [HttpPost("copy")]
+        public IActionResult PostCopy([FromBody] CopyAccessModel model) => Ok(Access.Copy(model));
+
+        [HttpPost("bulk")]
+        public IActionResult PostBulk([FromBody] BulkGrantModel model) => Ok(Access.BulkGrant(model));
     }
 }

@@ -1,0 +1,53 @@
+using Microsoft.AspNetCore.Http;
+using rna.Authorization.Application.Management.Data;
+using rna.Core.Base.Infrastructure.AuditEntries;
+
+namespace rna.Authorization.Application.Management.Audit;
+
+/// <summary>Sign-in attempts, written to AuditEntries with EntityName "SignIn".</summary>
+public static class SignInAudit
+{
+    public const string EntityName = "SignIn";
+    public const string SignedIn = "Signed in";
+    public const string Failed = "Sign-in failed";
+    public const string LockedOut = "Locked out";
+    public const string Blocked = "Sign-in blocked";
+    public const string PasswordChanged = "Changed own password";
+
+    public static async Task RecordAsync(AuthorizationAdminContext admin, HttpContext http, string action, bool succeeded,
+        string? userId, string? userName, string? attempted, string? message, DateTime started, string? appName, string? method)
+    {
+        var request = http.Request;
+        var end = DateTime.UtcNow;
+        var meta = new List<string> { $"{EntityName} {{Method: {method}}}" };
+        if (!string.IsNullOrWhiteSpace(appName)) meta.Add($"  App: '{appName}'");
+        if (!string.IsNullOrWhiteSpace(method)) meta.Add($"  Method: '{method}'");
+        admin.AuditEntries.Add(new AuditEntry
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId ?? string.Empty,
+            UserName = userName ?? attempted ?? string.Empty,
+            AttemptedUserCredential = attempted,
+            IpAddress = http.Connection.RemoteIpAddress?.ToString() ?? string.Empty,
+            OtherAddressDetails = Trim(request.Headers.UserAgent.ToString(), 400),
+            RequestAction = action,
+            MetaData = string.Join('\n', meta),
+            StartTime = started,
+            EndTime = end,
+            TimeElapseInSeconds = (end - started).TotalSeconds,
+            Succeeded = succeeded,
+            ErrorMessage = succeeded ? null : message,
+            Context = EntityName,
+            EntityName = EntityName,
+            State = EntityName,
+            RequestPath = $"{request.Method} {request.Path}",
+            RequestActionRoute = method,
+            TraceId = http.TraceIdentifier,
+        });
+        try { await admin.SaveChangesAsync().ConfigureAwait(false); }
+        catch { /* the sign-in itself must never fail because it could not be recorded */ }
+    }
+
+    private static string? Trim(string? value, int max) =>
+        string.IsNullOrEmpty(value) ? null : value.Length > max ? value[..max] : value;
+}

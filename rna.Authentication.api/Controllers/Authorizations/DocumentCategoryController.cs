@@ -9,9 +9,11 @@ public class DocumentCategoryController : RnaBaseController
     public DocumentCategoryController() : base(new string[] { "name" }) { }
 
     [HttpGet]
-    public async Task<IActionResult> Get(UrlQueryParams param)
+    public async Task<IActionResult> Get(UrlQueryParams param, [FromQuery] int? documentId = null)
     {
         var queryable = Identity.Entity<DocumentCategory>().Get();
+        // Optional: only the categories of one document (callers that leave it out get every category, as before).
+        if (documentId is int docId) queryable = queryable.Where(c => c.DocumentId == docId);
 
         if (param.Id != null)
         {

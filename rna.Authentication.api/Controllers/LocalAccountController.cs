@@ -1,4 +1,5 @@
-﻿//using Authorization.Application.Controllers;
+﻿using rna.Authorization.Application.Management.Accounts;
+//using Authorization.Application.Controllers;
 using Microsoft.AspNetCore.Authorization;
 using rna.Core.Infrastructure.Logics.Users.Verifications.Models;
 using rna.Core.Infrastructure.Logics.Users.Verifications.ContactSignInVerification;
@@ -73,6 +74,7 @@ namespace rna.Authentication.api.Controllers
 
         [HttpPost]
         [AllowAnonymousUser]
+        [SignInGuard]
         public async Task<IActionResult> UserNameOrPhoneOrEmailAndPassword([FromBody] LoginViewModel model)
         {
             return Ok(await Mediator.Send(new SignInUserNameOrPhoneOrEmailAndPassword
@@ -84,6 +86,7 @@ namespace rna.Authentication.api.Controllers
 
         [HttpPost]
         [AllowAnonymousUser]
+        [SignInGuard]
         public async Task<IActionResult> UserNameAndPasswordSignIn([FromBody] LoginViewModel model)
         {
             return Ok(await Mediator.Send(new SignInUserNameAndPassword { Model = model }).ConfigureAwait(false));
@@ -91,6 +94,7 @@ namespace rna.Authentication.api.Controllers
 
         [HttpPost]
         [AllowAnonymousUser]
+        [SignInGuard]
         public async Task<IActionResult> EmailAndPasswordSignIn([FromBody] LoginViewModel model, [FromQuery] string appName = null)
         {
             return Ok(await Mediator.Send(new SignInEmailAndPassword { Model = model }).ConfigureAwait(false));
@@ -98,6 +102,7 @@ namespace rna.Authentication.api.Controllers
 
         [HttpPost]
         [AllowAnonymousUser]
+        [SignInGuard]
         public async Task<IActionResult> UserCodeSignIn([FromBody] CodeVerificationModel model)
         {
             return Ok(await Mediator.Send(new SignInUserIdKeyAndCode { Model = model }).ConfigureAwait(false));

@@ -1,4 +1,7 @@
-﻿using rna.Core.Identity.Infrastructure.Models;
+﻿using Microsoft.Extensions.DependencyInjection;
+using rna.Authorization.Application.Management.Access;
+using rna.Authorization.Application.Management.Roles;
+using rna.Core.Identity.Infrastructure.Models;
 using rna.Core.Infrastructure.Logics.Roles;
 using rna.Core.Infrastructure.Logics.Roles.Models;
 using rna.Exceptions.Extensions;
@@ -283,5 +286,30 @@ public class RoleController : RnaBaseController
         await Mediator.Send(new UpdateRole { Model = model })
         .ConfigureAwait(false);
         return NoContent();
+    }
+
+    // Management -------------------------------------------------------------------------------------------------
+
+    /// <summary>A new role with the same documents and permissions.</summary>
+    [HttpPost("copy")]
+    [AllowAnyDocumentCategory]
+    public IActionResult PostCopy([FromBody] CopyRoleModel model)
+        => Ok(new { Id = HttpContext.RequestServices.GetRequiredService<RoleAdminService>().Copy(model) });
+
+    /// <summary>Deletes a role; lines that use it move to the role given.</summary>
+    [HttpDelete]
+    [AllowAnyDocumentCategory]
+    public IActionResult Delete([FromQuery] int roleId, [FromQuery] int? moveToRoleId)
+        => Ok(HttpContext.RequestServices.GetRequiredService<RoleAdminService>().Delete(roleId, moveToRoleId));
+
+    /// <summary>The access lines that use the role.</summary>
+    [HttpGet("holders")]
+    [AllowAnyDocumentCategory]
+    public IActionResult GetHolders([FromQuery] int roleId, [FromQuery] string status, [FromQuery] UrlQueryParams param)
+    {
+        var appId = Identity.Set<Role>().Where(r => r.Id == roleId).Select(r => (int?)r.AppId).FirstOrDefault();
+        if (appId is null) this.ThrowException("The role could not be found");
+        return Ok(HttpContext.RequestServices.GetRequiredService<AccessService>()
+            .Lines(new AccessFilter { AppId = appId, RoleId = roleId, Status = status }, param));
     }
 }
