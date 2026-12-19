@@ -50,6 +50,8 @@ public static class ManagementServiceCollectionExtensions
         services.AddScoped<AdminScope>();
         services.AddScoped<AccessService>();
         services.AddScoped<AccountService>();
+        services.AddHttpContextAccessor();
+        services.AddScoped<RequiredPasswordChange>();
         services.AddScoped<ActivityService>();
         services.AddScoped<RoleAdminService>();
         services.AddScoped<OverviewService>();

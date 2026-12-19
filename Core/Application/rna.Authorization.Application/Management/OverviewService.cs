@@ -101,7 +101,7 @@ public sealed class OverviewService(AdminScope scope, AuthorizationAdminContext 
             var signIns = admin.AuditEntries.Where(e => e.EntityName == SignInAudit.EntityName && e.StartTime >= today);
             if (!scope.IsPowerUser) signIns = signIns.Where(e => visible.Contains(e.UserId));
             model.SignInsToday = signIns.Count(e => e.Succeeded);
-            model.FailedSignInsToday = signIns.Count(e => !e.Succeeded);
+            model.FailedSignInsToday = signIns.Count(e => !e.Succeeded && e.RequestAction != SignInAudit.PasswordRequired);
             var week = DateTime.UtcNow.AddDays(-7);
             var changes = admin.AuditEntries.Where(e => e.StartTime >= week && e.State != "Read" && e.EntityName != SignInAudit.EntityName);
             if (!scope.IsPowerUser) changes = changes.Where(e => visible.Contains(e.UserId));

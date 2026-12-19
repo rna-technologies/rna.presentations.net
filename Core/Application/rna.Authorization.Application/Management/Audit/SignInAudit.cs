@@ -13,6 +13,10 @@ public static class SignInAudit
     public const string LockedOut = "Locked out";
     public const string Blocked = "Sign-in blocked";
     public const string PasswordChanged = "Changed own password";
+    /// <summary>Right password, but an administrator asked for a new one first: no token was given.</summary>
+    public const string PasswordRequired = "New password required";
+    /// <summary>Chose the new password an administrator asked for, from a sign-in page.</summary>
+    public const string RequiredPasswordChanged = "Chose a new password";
 
     public static async Task RecordAsync(AuthorizationAdminContext admin, HttpContext http, string action, bool succeeded,
         string? userId, string? userName, string? attempted, string? message, DateTime started, string? appName, string? method)

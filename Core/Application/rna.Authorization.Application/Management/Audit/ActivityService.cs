@@ -273,7 +273,7 @@ public sealed class ActivityService(AdminScope scope, AuthorizationAdminContext 
                 Entity = e.EntityName,
                 Reference = signIn ? e.AttemptedUserCredential : read ? null : AuditDescriber.Reference(e.EntityName, p.Change, names),
                 Details = details,
-                Result = signIn ? (e.Succeeded ? "Signed in" : e.RequestAction == SignInAudit.Blocked ? "Blocked" : "Failed") : read ? (e.Succeeded ? "Done" : "Failed") : e.Succeeded ? "Saved" : "Failed",
+                Result = signIn ? (e.Succeeded ? "Signed in" : e.RequestAction == SignInAudit.Blocked ? "Blocked" : e.RequestAction == SignInAudit.PasswordRequired ? "New password" : "Failed") : read ? (e.Succeeded ? "Done" : "Failed") : e.Succeeded ? "Saved" : "Failed",
                 Succeeded = e.Succeeded,
                 IpAddress = e.IpAddress,
                 Device = DeviceName(e.OtherAddressDetails),

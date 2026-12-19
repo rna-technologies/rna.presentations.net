@@ -1,6 +1,8 @@
 ﻿using rna.Authorization.Application.Management.Accounts;
 //using Authorization.Application.Controllers;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.DependencyInjection;
+using rna.Authorization.Application.Management.Accounts;
 using rna.Core.Infrastructure.Logics.Users.Verifications.Models;
 using rna.Core.Infrastructure.Logics.Users.Verifications.ContactSignInVerification;
 using rna.Core.Infrastructure.Logics.Users.SignIns.PasswordSignIn;
@@ -98,6 +100,18 @@ namespace rna.Authentication.api.Controllers
         public async Task<IActionResult> EmailAndPasswordSignIn([FromBody] LoginViewModel model, [FromQuery] string appName = null)
         {
             return Ok(await Mediator.Send(new SignInEmailAndPassword { Model = model }).ConfigureAwait(false));
+        }
+
+        /// <summary>
+        /// The new password an administrator asked for ("Ask for a new password at the next sign-in"), chosen on the
+        /// sign-in page of any app after the sign-in answered "password-change-required". Then sign in with the new password.
+        /// </summary>
+        [HttpPost]
+        [AllowAnonymousUser]
+        public async Task<IActionResult> ChangeRequiredPassword([FromBody] RequiredPasswordChangeModel model)
+        {
+            await HttpContext.RequestServices.GetRequiredService<RequiredPasswordChange>().ChangeAsync(model).ConfigureAwait(false);
+            return Ok();
         }
 
         [HttpPost]
