@@ -1,0 +1,20 @@
+<Solution>
+  <Folder Name="/Core/" />
+  <Folder Name="/Core/Application/">
+    <Project Path="Core/Application/rna.Authorization.Application/rna.Authorization.Application.csproj" />
+  </Folder>
+  <Project Path="../rna.Packages.net/Core/Domain/rna.Core.Domain/rna.Core.Domain.csproj" />
+  <Project Path="../rna.packages.net/Core/Domain/rna.Core.GenericFormProcessing.Domain/rna.Core.GenericDocumentProcessing.Domain.csproj" />
+  <Project Path="../rna.Packages.net/Core/Domain/rna.Core.Identity.Domain/rna.Core.Identity.Domain.csproj" />
+  <Project Path="../rna.Packages.net/Core/Infrastructure/Base/rna.Core.Base.Infrastructure/rna.Core.Base.Infrastructure.csproj" />
+  <Project Path="../rna.Packages.net/Core/Infrastructure/Base/rna.Core.Identity.Infrastructure/rna.Core.Identity.Infrastructure.csproj" />
+  <Project Path="../rna.packages.net/Core/Infrastructure/Base/rna.Core.Resource.Infrastructure/rna.Core.Resource.Infrastructure.csproj" />
+  <Project Path="../rna.Packages.net/Core/Infrastructure/rna.Core.Infrastructure/rna.Core.Infrastructure.csproj" />
+  <Project Path="../rna.Packages.net/Tools/Base/rna.Base.Extensions/rna.Base.Extensions.csproj" />
+  <Project Path="../rna.packages.net/Tools/Base/rna.Exceptions.Extensions/rna.Exceptions.Extensions.csproj" />
+  <Project Path="../rna.Packages.net/Tools/Filters/rna.Filters.Extensions/rna.Filters.Extensions.csproj" />
+  <Project Path="../rna.packages.net/Tools/Filters/rna.Filters.Models/rna.Filters.Models.csproj" />
+  <Project Path="../rna.packages.net/Tools/KeyGenerator/rna.Authorization.Base/rna.Authorization.Base.csproj" />
+  <Project Path="../rna.packages.net/Tools/KeyGenerator/rna.Authorization.Validator/rna.Authorization.Validator.csproj" />
+  <Project Path="rna.Authentication.api/rna.Authentication.api.csproj" />
+</Solution>

@@ -7,7 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\..\..\rna.Packages\Core\Infrastructure\rna.Core.Infrastructure\rna.Core.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\..\rna.Packages.net\Core\Infrastructure\rna.Core.Infrastructure\rna.Core.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>
