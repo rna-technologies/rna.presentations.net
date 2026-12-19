@@ -1,6 +1,10 @@
 ﻿using System.Text;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.AspNetCore.Identity;
+using rna.Authorization.Application.Management;
 using rna.Authorization.Application.Management.Access;
+using rna.Core.Infrastructure.Logics.Users.Validations;
+using rna.Core.Infrastructure.Logics.Users.Validations.Models;
 using rna.Authorization.Application.Management.Accounts;
 using rna.Authorization.Application.Management.Audit;
 //using Authorization.Application.Logics.Users.Models.EditModels;
@@ -17,6 +21,58 @@ namespace rna.Authentication.api.Controllers.Authorizations
     public class UserController : UserBaseController
     {
         public UserController() : base(new string[] { "fullname", "userName" }) { }
+
+        // Profile actions ----------------------------------------------------------------------------------------
+        // The package's versions find the user only among people with access to the app you are signed in to
+        // (Authorization), so a person who only works in, say, Accounting could be listed but not opened
+        // ("The selected user is not available"). These use the same people as the Users list: everyone in the
+        // groups you manage, in any app (power users: everyone). Otherwise they do what the package does.
+
+        private AdminScope Admin => HttpContext.RequestServices.GetRequiredService<AdminScope>();
+        private UserManager<User> Users => HttpContext.RequestServices.GetRequiredService<UserManager<User>>();
+
+        private async Task<User> ManagedUserAsync(string userId, string notFound)
+        {
+            Admin.EnsureCanManageUser(userId);
+            var user = await Users.FindByIdAsync(userId).ConfigureAwait(false);
+            if (user is null || user.IsDeleted) this.ThrowException(notFound);
+            return user!;
+        }
+
+        private async Task SaveAsync(User user)
+        {
+            var result = await Users.UpdateAsync(user).ConfigureAwait(false);
+            if (!result.Succeeded)
+                this.ThrowException($"User update failed. {result.Errors.FirstOrDefault()?.Description ?? ""}");
+        }
+
+        public override async Task<IActionResult> GetSelectedUser([FromQuery] string userId, [FromQuery] UrlQueryParams param)
+            => Ok((await ManagedUserAsync(userId, "The selected user is not available").ConfigureAwait(false)).Map<UserSignUpModel>());
+
+        public override async Task<IActionResult> UpdateDefaultUser([FromBody] UserSignUpModel model)
+        {
+            await Mediator.Send(new ValidateDefaultUser { Model = model, ValidateType = ValidateType.ProfileUpdate }).ConfigureAwait(false);
+            var user = await ManagedUserAsync(model?.Id, "Selected user is unavailable").ConfigureAwait(false);
+            await SaveAsync(model!.Map(user)).ConfigureAwait(false);
+            return NoContent();
+        }
+
+        public override async Task<IActionResult> UpdateDefaultUserProperties([FromQuery] string userId, [FromBody] Dictionary<string, object> model)
+        {
+            var user = await ManagedUserAsync(userId, "Selected user is unavailable").ConfigureAwait(false);
+            user.SetValue(model);
+            await SaveAsync(user).ConfigureAwait(false);
+            return NoContent();
+        }
+
+        public override async Task<IActionResult> DeleteUser([FromQuery] string id)
+        {
+            var user = await ManagedUserAsync(id, "Selected user is unavailable").ConfigureAwait(false);
+            user.IsDeleted = true;
+            user.DeletedDate = DateTimeOffset.Now;
+            await SaveAsync(user).ConfigureAwait(false);
+            return NoContent();
+        }
 
         //[HttpGet(Constants.GetUsers)]
         //public override Task<IActionResult> GetUsers([FromQuery] UrlQueryParams param)
