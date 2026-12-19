@@ -297,6 +297,15 @@ public class RoleController : RnaBaseController
     public IActionResult PostCopy([FromBody] CopyRoleModel model)
         => Ok(new { Id = HttpContext.RequestServices.GetRequiredService<RoleAdminService>().Copy(model) });
 
+    /// <summary>
+    /// The role with the same permissions in another app, documents and categories matched by name (missing ones
+    /// created when asked). With preview, nothing is saved: the plan is returned.
+    /// </summary>
+    [HttpPost("copy-to-app")]
+    [AllowAnyDocumentCategory]
+    public IActionResult PostCopyToApp([FromBody] CopyRoleToAppModel model)
+        => Ok(HttpContext.RequestServices.GetRequiredService<RoleAdminService>().CopyToApp(model));
+
     /// <summary>Deletes a role; lines that use it move to the role given.</summary>
     [HttpDelete]
     [AllowAnyDocumentCategory]
