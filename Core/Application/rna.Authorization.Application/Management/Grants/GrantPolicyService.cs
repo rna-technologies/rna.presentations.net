@@ -240,14 +240,21 @@ public sealed class GrantPolicyService(AdminScope scope, AuthorizationAdminConte
         };
     }
 
-    /// <summary>Authorization-app roles with holders and no policy yet (power users are told on Home).</summary>
+    /// <summary>Documents that let a role manage people's access or accounts: its holders are administrators.</summary>
+    private static readonly string[] AdminDocuments = ["ScopeClaim", "User", "UserRole"];
+
+    /// <summary>
+    /// Admin roles (roles of the Authorization app that can open the access or user pages) with holders and no policy
+    /// yet; power users are told on Home. Other roles of the app (when it is also a business app) are left out.
+    /// </summary>
     public List<NamedId> AdminRolesWithoutPolicy()
     {
         if (!scope.IsPowerUser) return [];
         var withPolicy = Grants.RolePolicies.Keys.ToList();
         return Db.Set<Role>().AsNoTracking()
             .Where(r => r.AppId == Grants.AuthAppId && !withPolicy.Contains(r.Id)
-                && Db.Set<RoleClaim>().Any(rc => rc.RoleId == r.Id && rc.ScopeClaim.IsAtive))
+                && Db.Set<RoleClaim>().Any(rc => rc.RoleId == r.Id && rc.ScopeClaim.IsAtive)
+                && Db.Set<DocumentClaim>().Any(dc => dc.RoleId == r.Id && dc.IsActive && dc.Document != null && AdminDocuments.Contains(dc.Document.Name)))
             .OrderBy(r => r.Name)
             .Select(r => new NamedId { Id = r.Id, Name = r.Name })
             .ToList();

@@ -59,8 +59,13 @@ public sealed class GrantService(IIdentityService identity, AuthorizationAdminCo
     public bool Strict => string.Equals(settings.AdminRightsMode, "strict", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The Authorization app: admin roles are its roles.</summary>
+    /// <summary>
+    /// The app this Authorization front end signs in as: the app named in AuthorizationAppName, else the one marked
+    /// ForAuthorization, else the app of the request.
+    /// </summary>
     public int AuthAppId => authAppId ??= Db.Set<App>().AsNoTracking()
         .Where(a => a.Name == settings.AuthorizationAppName).Select(a => (int?)a.Id).FirstOrDefault()
+        ?? Db.Set<App>().AsNoTracking().Where(a => a.ForAuthorization).OrderBy(a => a.Id).Select(a => (int?)a.Id).FirstOrDefault()
         ?? identity.SelectedAppId ?? 0;
 
     // Policies -------------------------------------------------------------------------------------------------------
