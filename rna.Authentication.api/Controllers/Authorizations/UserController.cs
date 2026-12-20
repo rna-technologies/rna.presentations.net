@@ -229,6 +229,15 @@ namespace rna.Authentication.api.Controllers.Authorizations
             return NoContent();
         }
 
+        /// <summary>Signs the user out of every app on every device; they can sign in again.</summary>
+        [HttpPost("sign-out-everywhere")]
+        [AllowAnyDocumentCategory]
+        public async Task<IActionResult> PostSignOutEverywhere([FromQuery] string userId)
+        {
+            var at = await Accounts.SignOutEverywhere(userId, HttpContext).ConfigureAwait(false);
+            return Ok(new { signedOutEverywhereAt = at });
+        }
+
         [HttpPut("password-change")]
         [AllowAnyDocumentCategory]
         public IActionResult PutPasswordChange([FromQuery] string userId, [FromQuery] bool required = true)

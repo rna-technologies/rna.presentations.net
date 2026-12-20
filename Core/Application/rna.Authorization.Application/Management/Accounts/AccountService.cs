@@ -33,6 +33,8 @@ public class AccountModel : AccountRowModel
     public bool TwoFactorEnabled { get; set; }
     public DateTime? LastFailedSignIn { get; set; }
     public int TellerCount { get; set; }
+    /// <summary>When they were last signed out of all devices (by themselves or an administrator).</summary>
+    public DateTime? SignedOutEverywhereAt { get; set; }
 }
 
 public class AccountFilter
@@ -165,6 +167,7 @@ public sealed class AccountService(AdminScope scope, AuthorizationAdminContext a
             AccessCount = Db.Set<ScopeClaim>().Count(c => c.UserId == userId),
             ActiveAccessCount = Db.Set<ScopeClaim>().Count(c => c.UserId == userId && c.IsAtive && c.RoleClaim.IsActive),
             TellerCount = Db.Set<Teller>().Count(t => t.UserId == userId && !t.IsDeleted),
+            SignedOutEverywhereAt = SessionSignOut.Last(Db, userId),
         };
         var status = ManagementTables.Read(() => admin.UserAccountStatuses.AsNoTracking().FirstOrDefault(s => s.UserId == userId), null);
         if (status is not null)
@@ -211,6 +214,32 @@ public sealed class AccountService(AdminScope scope, AuthorizationAdminContext a
         var manager = scope.Identity.UserManager;
         await manager.SetLockoutEndDateAsync(user, null).ConfigureAwait(false);
         await manager.ResetAccessFailedCountAsync(user).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Signs the person out of every app on every device (the APIs refuse their current tokens within half a minute);
+    /// they can sign in again straight away unless sign-in is also turned off. Recorded in their sign-in history.
+    /// </summary>
+    public async Task<DateTime> SignOutEverywhere(string userId, Microsoft.AspNetCore.Http.HttpContext? http)
+    {
+        var started = DateTime.UtcNow;
+        var user = scope.EnsureCanManageAccount(userId);
+        DateTime at = default;
+        try
+        {
+            at = await SessionSignOut.RevokeAsync(scope.Identity.UserManager, user).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException ex)
+        {
+            this.ThrowException(ex.Message);
+        }
+        if (http is not null)
+        {
+            var by = http.User?.Identity?.Name;
+            await SignInAudit.RecordAsync(admin, http, SignInAudit.SignedOutEverywhere, true, user.Id, user.UserName, null, null, started,
+                null, string.IsNullOrWhiteSpace(by) ? "By an administrator" : $"By {by}").ConfigureAwait(false);
+        }
+        return at;
     }
 
     public void RequirePasswordChange(string userId, bool required)

@@ -128,7 +128,7 @@ public sealed class ProfileService(
 {
     public const string PhotoRoute = "ProfileAction/photo/";
     /// <summary>Same as SessionRevocation.ClaimType in the rna package (0.10.113): keep the two in step.</summary>
-    public const string SessionsRevokedClaim = "rna:sessions-revoked-at";
+    public const string SessionsRevokedClaim = Accounts.SessionSignOut.Claim;
     private const int MaxPhotoBytes = 512 * 1024;
     private static readonly TimeSpan CodeLifetime = TimeSpan.FromMinutes(10);
     private const int MaxCodeAttempts = 5;
@@ -414,17 +414,14 @@ public sealed class ProfileService(
         Require(ProfileSettingsService.Security);
         var started = DateTime.UtcNow;
         var user = await MeAsync().ConfigureAwait(false);
-        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString();
-
-        var old = (await users.GetClaimsAsync(user).ConfigureAwait(false)).Where(c => c.Type == SessionsRevokedClaim).ToList();
-        if (old.Count > 0)
+        try
         {
-            var removed = await users.RemoveClaimsAsync(user, old).ConfigureAwait(false);
-            if (!removed.Succeeded) this.ThrowException(string.Join(" ", removed.Errors.Select(e => e.Description)));
+            await Accounts.SessionSignOut.RevokeAsync(users, user).ConfigureAwait(false);
         }
-        var added = await users.AddClaimAsync(user, new System.Security.Claims.Claim(SessionsRevokedClaim, now)).ConfigureAwait(false);
-        if (!added.Succeeded) this.ThrowException(string.Join(" ", added.Errors.Select(e => e.Description)));
-        await users.UpdateSecurityStampAsync(user).ConfigureAwait(false);
+        catch (InvalidOperationException ex)
+        {
+            this.ThrowException(ex.Message);
+        }
 
         if (http.HttpContext is { } context)
             await SignInAudit.RecordAsync(admin, context, SignInAudit.SignedOutEverywhere, true, user.Id, user.UserName, null, null, started,
