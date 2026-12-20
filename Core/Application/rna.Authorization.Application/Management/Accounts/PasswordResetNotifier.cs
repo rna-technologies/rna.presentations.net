@@ -93,7 +93,7 @@ public sealed class PasswordResetNotifier(UserManager<User> users, Authorization
     }
 
     /// <summary>Digits only, with the country code in front when there is one (233244123456): as the SMS provider takes it.</summary>
-    private static string? Recipient(User user)
+    public static string? Recipient(User user)
     {
         var number = new string((user.PhoneNumber ?? "").Where(char.IsDigit).ToArray());
         if (number.Length < 6) return null;

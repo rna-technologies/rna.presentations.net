@@ -1,3 +1,4 @@
+using rna.Authorization.Application.Management.SignIn;
 ﻿using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Identity;
@@ -228,6 +229,48 @@ namespace rna.Authentication.api.Controllers.Authorizations
             await Accounts.Unlock(userId).ConfigureAwait(false);
             return NoContent();
         }
+
+        /// <summary>How the user signs in: their own rule (or each app's), Windows account, authenticator.</summary>
+        [HttpGet("sign-in")]
+        [AllowAnyDocumentCategory]
+        public async Task<IActionResult> GetSignIn([FromQuery] string userId) => Ok(await SignInRules.UserAsync(userId).ConfigureAwait(false));
+
+        /// <summary>Gives the user their own sign-in rule, used in every app instead of the app's.</summary>
+        [HttpPut("sign-in")]
+        [AllowAnyDocumentCategory]
+        public async Task<IActionResult> PutSignIn([FromQuery] string userId, [FromBody] SaveSignInRuleModel model)
+        {
+            SignInRules.SaveUser(userId, model);
+            return Ok(await SignInRules.UserAsync(userId).ConfigureAwait(false));
+        }
+
+        /// <summary>Back to the rule of each app.</summary>
+        [HttpDelete("sign-in")]
+        [AllowAnyDocumentCategory]
+        public async Task<IActionResult> DeleteSignIn([FromQuery] string userId)
+        {
+            SignInRules.ResetUser(userId);
+            return Ok(await SignInRules.UserAsync(userId).ConfigureAwait(false));
+        }
+
+        /// <summary>The Windows account to check their Windows password with; empty: their user name.</summary>
+        [HttpPut("directory-account")]
+        [AllowAnyDocumentCategory]
+        public async Task<IActionResult> PutDirectoryAccount([FromQuery] string userId, [FromBody] DirectoryAccountModel model)
+            => Ok(await SignInRules.SetDirectoryAccountAsync(userId, model?.Account).ConfigureAwait(false));
+
+        /// <summary>Lost phone: removes their authenticator app.</summary>
+        [HttpPost("remove-authenticator")]
+        [AllowAnyDocumentCategory]
+        public async Task<IActionResult> PostRemoveAuthenticator([FromQuery] string userId)
+            => Ok(await SignInRules.RemoveAuthenticatorAsync(userId).ConfigureAwait(false));
+
+        public class DirectoryAccountModel
+        {
+            public string? Account { get; set; }
+        }
+
+        private SignInRuleService SignInRules => HttpContext.RequestServices.GetRequiredService<SignInRuleService>();
 
         /// <summary>Signs the user out of every app on every device; they can sign in again.</summary>
         [HttpPost("sign-out-everywhere")]

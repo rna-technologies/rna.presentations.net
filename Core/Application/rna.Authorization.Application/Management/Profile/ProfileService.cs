@@ -486,6 +486,76 @@ public sealed class ProfileService(
         }, new ProfileActivityModel { Days = span });
     }
 
+    // ---- Two-step sign-in (Security) ----
+
+    /// <summary>The authenticator app, recovery codes, and how this app asks them to sign in.</summary>
+    public async Task<SignIn.TwoStepStatus> TwoStepAsync()
+    {
+        Require(ProfileSettingsService.Security);
+        var user = await MeAsync().ConfigureAwait(false);
+        var rule = services.GetRequiredService<SignIn.SignInRuleService>().Resolve(user.Id, await GetAppNameAsync().ConfigureAwait(false));
+        return await TwoStep.StatusAsync(user, rule).ConfigureAwait(false);
+    }
+
+    public async Task<SignIn.AuthenticatorSetup> StartAuthenticatorAsync()
+    {
+        Require(ProfileSettingsService.Security);
+        var user = await MeAsync().ConfigureAwait(false);
+        return await TwoStep.StartAsync(user, await GetAppNameAsync().ConfigureAwait(false)).ConfigureAwait(false);
+    }
+
+    public async Task<List<string>> ConfirmAuthenticatorAsync(string? code)
+    {
+        Require(ProfileSettingsService.Security);
+        var started = DateTime.UtcNow;
+        var user = await MeAsync().ConfigureAwait(false);
+        var codes = await TwoStep.ConfirmAsync(user, code).ConfigureAwait(false);
+        await AuditAsync(user, "Set up an authenticator app", started).ConfigureAwait(false);
+        return codes;
+    }
+
+    /// <summary>Needs their password (or Windows password), so an unattended screen cannot turn it off.</summary>
+    public async Task RemoveAuthenticatorAsync(string? password)
+    {
+        Require(ProfileSettingsService.Security);
+        var started = DateTime.UtcNow;
+        var user = await MeAsync().ConfigureAwait(false);
+        await ConfirmPasswordAsync(user, password).ConfigureAwait(false);
+        await TwoStep.RemoveAsync(user).ConfigureAwait(false);
+        await AuditAsync(user, "Removed the authenticator app", started).ConfigureAwait(false);
+    }
+
+    public async Task<List<string>> NewRecoveryCodesAsync(string? password)
+    {
+        Require(ProfileSettingsService.Security);
+        var started = DateTime.UtcNow;
+        var user = await MeAsync().ConfigureAwait(false);
+        await ConfirmPasswordAsync(user, password).ConfigureAwait(false);
+        var codes = await TwoStep.NewRecoveryCodesAsync(user).ConfigureAwait(false);
+        await AuditAsync(user, "Made new recovery codes", started).ConfigureAwait(false);
+        return codes;
+    }
+
+    private SignIn.TwoStepService TwoStep => services.GetRequiredService<SignIn.TwoStepService>();
+
+    private async Task ConfirmPasswordAsync(User user, string? password)
+    {
+        if (string.IsNullOrEmpty(password)) this.ThrowException("Enter your password");
+        if (await users.IsLockedOutAsync(user).ConfigureAwait(false)) this.ThrowException("Your account is locked after too many wrong passwords. Try again later.");
+        if (await users.CheckPasswordAsync(user, password!).ConfigureAwait(false)) return;
+        var directory = services.GetRequiredService<SignIn.DirectoryService>();
+        if (directory.IsReady() && (await directory.VerifyAsync(user, password!).ConfigureAwait(false)).Ok) return;
+        await users.AccessFailedAsync(user).ConfigureAwait(false);
+        this.ThrowException("The password is not right");
+    }
+
+    private async Task AuditAsync(User user, string what, DateTime started)
+    {
+        if (http.HttpContext is { } context)
+            await SignInAudit.RecordAsync(admin, context, what, true, user.Id, user.UserName, null, null, started,
+                await GetAppNameAsync().ConfigureAwait(false), "TwoStep").ConfigureAwait(false);
+    }
+
     // ------------------------------------------------------------------------------------------------------
 
     private async Task<User> MeAsync()

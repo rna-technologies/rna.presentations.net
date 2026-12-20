@@ -55,6 +55,37 @@ public class ProfileActionController : RnaBaseController
         return Ok(await Profile.GetAsync().ConfigureAwait(false));
     }
 
+    /// <summary>Two-step sign-in: the authenticator app, recovery codes, and what this app asks for.</summary>
+    [HttpGet("two-step")]
+    public async Task<IActionResult> GetTwoStep() => Ok(await Profile.TwoStepAsync().ConfigureAwait(false));
+
+    /// <summary>A new authenticator key and QR code; then confirm with the first code.</summary>
+    [HttpPost("two-step/authenticator")]
+    public async Task<IActionResult> PostAuthenticator() => Ok(await Profile.StartAuthenticatorAsync().ConfigureAwait(false));
+
+    /// <summary>Turns the authenticator on; answers the recovery codes (shown once).</summary>
+    [HttpPost("two-step/authenticator/confirm")]
+    public async Task<IActionResult> PostAuthenticatorConfirm([FromBody] TwoStepCodeModel model)
+        => Ok(new { recoveryCodes = await Profile.ConfirmAuthenticatorAsync(model?.Code).ConfigureAwait(false) });
+
+    [HttpPost("two-step/authenticator/remove")]
+    public async Task<IActionResult> PostAuthenticatorRemove([FromBody] TwoStepCodeModel model)
+    {
+        await Profile.RemoveAuthenticatorAsync(model?.Password).ConfigureAwait(false);
+        return Ok(await Profile.TwoStepAsync().ConfigureAwait(false));
+    }
+
+    /// <summary>New recovery codes; the old ones stop working.</summary>
+    [HttpPost("two-step/recovery-codes")]
+    public async Task<IActionResult> PostRecoveryCodes([FromBody] TwoStepCodeModel model)
+        => Ok(new { recoveryCodes = await Profile.NewRecoveryCodesAsync(model?.Password).ConfigureAwait(false) });
+
+    public class TwoStepCodeModel
+    {
+        public string? Code { get; set; }
+        public string? Password { get; set; }
+    }
+
     /// <summary>Signs the person out of every device, this one included: they sign in again.</summary>
     [HttpPost("sign-out-everywhere")]
     public async Task<IActionResult> PostSignOutEverywhere()

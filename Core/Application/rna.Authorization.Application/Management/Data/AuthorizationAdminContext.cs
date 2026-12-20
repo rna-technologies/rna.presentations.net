@@ -24,6 +24,8 @@ public class AuthorizationAdminContext(DbContextOptions<AuthorizationAdminContex
     public DbSet<AppApi> AppApis { get; set; } = null!;
     public DbSet<AppAppearance> AppAppearances { get; set; } = null!;
     public DbSet<AppProfileSettings> AppProfileSettings { get; set; } = null!;
+    public DbSet<SignInRule> SignInRules { get; set; } = null!;
+    public DbSet<DirectorySettings> DirectorySettings { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -116,6 +118,26 @@ public class AuthorizationAdminContext(DbContextOptions<AuthorizationAdminContex
             b.ToTable("AppProfileSettings").HasKey(e => e.AppId);
             b.Property(e => e.AppId).ValueGeneratedNever();
             b.Property(e => e.HiddenSections).HasMaxLength(200);
+            b.Property(e => e.UpdatedByUserId).HasMaxLength(450);
+        });
+
+        builder.Entity<SignInRule>(b =>
+        {
+            b.ToTable("SignInRules").HasKey(e => e.Key);
+            b.Property(e => e.Key).HasMaxLength(500);
+            b.Property(e => e.FirstSteps).HasMaxLength(100);
+            b.Property(e => e.SecondSteps).HasMaxLength(100);
+            b.Property(e => e.SecondStep).HasMaxLength(20);
+            b.Property(e => e.UpdatedByUserId).HasMaxLength(450);
+        });
+
+        builder.Entity<DirectorySettings>(b =>
+        {
+            b.ToTable("DirectorySettings").HasKey(e => e.Id);
+            b.Property(e => e.Id).ValueGeneratedNever();
+            b.Property(e => e.Host).HasMaxLength(255);
+            b.Property(e => e.Domain).HasMaxLength(255);
+            b.Property(e => e.BindMode).HasMaxLength(20);
             b.Property(e => e.UpdatedByUserId).HasMaxLength(450);
         });
 

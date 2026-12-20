@@ -63,6 +63,10 @@ public static class ManagementServiceCollectionExtensions
         services.AddScoped<RequiredPasswordChange>();
         services.AddScoped<PasswordResetNotifier>();
         services.AddScoped<Mailer>();
+        services.AddMemoryCache();
+        services.AddScoped<SignIn.SignInRuleService>();
+        services.AddScoped<SignIn.DirectoryService>();
+        services.AddScoped<SignIn.TwoStepService>();
         services.AddScoped<ActivityService>();
         services.AddScoped<RoleAdminService>();
         services.AddScoped<OverviewService>();

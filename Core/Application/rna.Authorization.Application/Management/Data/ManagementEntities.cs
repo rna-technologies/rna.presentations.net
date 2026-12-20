@@ -106,6 +106,41 @@ public class AppProfileSettings
     public string? UpdatedByUserId { get; set; }
 }
 
+/// <summary>
+/// How people sign in (Authorization → Settings for an app, or a person's Sign-in &amp; security page). No row for an app
+/// and none for the person: password or a one-time code, no second step, as before.
+/// </summary>
+public class SignInRule
+{
+    /// <summary>"app:{appId}" (everyone signing in to the app) or "user:{userId}" (that person, in every app; wins).</summary>
+    public string Key { get; set; } = "";
+    /// <summary>Comma-separated ways to do the first step: password, directory (Active Directory), code (one-time code by email or SMS).</summary>
+    public string FirstSteps { get; set; } = "";
+    /// <summary>Comma-separated ways to do the second step: authenticator, email, sms.</summary>
+    public string SecondSteps { get; set; } = "";
+    /// <summary>none, optional (only people who set up an authenticator), required.</summary>
+    public string SecondStep { get; set; } = "none";
+    public DateTime UpdatedAt { get; set; }
+    public string? UpdatedByUserId { get; set; }
+}
+
+/// <summary>The Active Directory (LDAP) connection used by the "directory" first step. One row (Id 1).</summary>
+public class DirectorySettings
+{
+    public int Id { get; set; } = 1;
+    public bool Enabled { get; set; }
+    /// <summary>Domain controller or domain name, e.g. dc1.corp.local or corp.local.</summary>
+    public string Host { get; set; } = "";
+    public int Port { get; set; } = 636;
+    public bool UseSsl { get; set; } = true;
+    /// <summary>The domain: corp.local (user@corp.local) or CORP (CORP\user).</summary>
+    public string Domain { get; set; } = "";
+    /// <summary>simple (LDAP simple bind; use with SSL) or negotiate (Kerberos/NTLM; Windows servers).</summary>
+    public string BindMode { get; set; } = "simple";
+    public DateTime UpdatedAt { get; set; }
+    public string? UpdatedByUserId { get; set; }
+}
+
 /// <summary>Which API serves an app's documents (chosen on the app's page).</summary>
 public class AppApi
 {

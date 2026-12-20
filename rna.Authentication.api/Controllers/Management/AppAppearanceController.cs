@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using rna.Authorization.Application.Management.Profile;
 using rna.Authorization.Application.Management.Settings;
+using rna.Authorization.Application.Management.SignIn;
 
 namespace rna.Authentication.api.Controllers.Management;
 
@@ -28,6 +29,35 @@ public class AppAppearanceController : RnaBaseController
     [HttpPut("profile")]
     public IActionResult PutProfile([FromBody] SaveAppProfileSettingsModel model)
         => Ok(HttpContext.RequestServices.GetRequiredService<ProfileSettingsService>().Save(model));
+
+    /// <summary>How people sign in to each app the administrator manages (Settings → Sign-in).</summary>
+    [HttpGet("sign-in")]
+    public IActionResult GetSignIn() => Ok(Rules.Apps());
+
+    [HttpPut("sign-in")]
+    public IActionResult PutSignIn([FromQuery] int appId, [FromBody] SaveSignInRuleModel model) => Ok(Rules.SaveApp(appId, model));
+
+    /// <summary>Back to the default: password or one-time code, no second step.</summary>
+    [HttpDelete("sign-in")]
+    public IActionResult DeleteSignIn([FromQuery] int appId)
+    {
+        Rules.ResetApp(appId);
+        return NoContent();
+    }
+
+    /// <summary>The Active Directory connection (power users).</summary>
+    [HttpGet("directory")]
+    public IActionResult GetDirectory() => Ok(Directory.Get());
+
+    [HttpPut("directory")]
+    public IActionResult PutDirectory([FromBody] DirectorySettingsModel model) => Ok(Directory.Save(model));
+
+    /// <summary>Tries a Windows account and password; nothing is saved.</summary>
+    [HttpPost("directory/test")]
+    public IActionResult PostDirectoryTest([FromBody] DirectoryTestModel model) => Ok(Directory.Test(model));
+
+    private SignInRuleService Rules => HttpContext.RequestServices.GetRequiredService<SignInRuleService>();
+    private DirectoryService Directory => HttpContext.RequestServices.GetRequiredService<DirectoryService>();
 
     /// <summary>Back to the default look.</summary>
     [HttpDelete]

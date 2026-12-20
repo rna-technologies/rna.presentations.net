@@ -21,6 +21,11 @@ public static class SignInAudit
     public const string PasswordRequired = "New password required";
     /// <summary>Chose the new password an administrator asked for, from a sign-in page.</summary>
     public const string RequiredPasswordChanged = "Chose a new password";
+    /// <summary>Right first step; the sign-in waits for the second (authenticator app, code by email or SMS).</summary>
+    public const string SecondStepAsked = "Second step asked";
+    public const string SecondStepFailed = "Wrong second-step code";
+    /// <summary>The way of signing in is not allowed by the sign-in rule (e.g. a password where only the Windows password is).</summary>
+    public const string NotAllowed = "Sign-in way not allowed";
 
     public static async Task RecordAsync(AuthorizationAdminContext admin, HttpContext http, string action, bool succeeded,
         string? userId, string? userName, string? attempted, string? message, DateTime started, string? appName, string? method)

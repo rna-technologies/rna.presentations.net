@@ -11,6 +11,7 @@ using rna.Core.Infrastructure.Logics.Users.Verifications.ContactSignInVerificati
 using rna.Core.Infrastructure.Logics.Users.SignIns.CodeSignIn;
 using rna.Core.Infrastructure.Logics.Users.SignUps.CodeSignUp;
 using rna.Core.Infrastructure.Extensions;
+using rna.Authorization.Application.Management.SignIn;
 
 namespace rna.Authentication.api.Controllers
 {
@@ -113,6 +114,33 @@ namespace rna.Authentication.api.Controllers
             await HttpContext.RequestServices.GetRequiredService<RequiredPasswordChange>().ChangeAsync(model).ConfigureAwait(false);
             return Ok();
         }
+
+        /// <summary>
+        /// The second step of a sign-in that answered "second-factor-required" (Authorization → Settings → Sign-in):
+        /// sends a code by email or SMS.
+        /// </summary>
+        [HttpPost]
+        [AllowAnonymousUser]
+        public async Task<IActionResult> SecondStepSend([FromBody] SecondStepRequest model)
+            => Ok(await HttpContext.RequestServices.GetRequiredService<TwoStepService>().SendAsync(model).ConfigureAwait(false));
+
+        /// <summary>No second step set up yet: a new authenticator key and QR code.</summary>
+        [HttpPost]
+        [AllowAnonymousUser]
+        public async Task<IActionResult> SecondStepSetup([FromBody] SecondStepRequest model)
+            => Ok(await HttpContext.RequestServices.GetRequiredService<TwoStepService>().SetupAsync(model).ConfigureAwait(false));
+
+        /// <summary>The first code from the new authenticator; answers the recovery codes. Then SecondStepVerify with method "setup".</summary>
+        [HttpPost]
+        [AllowAnonymousUser]
+        public async Task<IActionResult> SecondStepSetupConfirm([FromBody] SecondStepRequest model)
+            => Ok(new { recoveryCodes = await HttpContext.RequestServices.GetRequiredService<TwoStepService>().ConfirmSetupAsync(model).ConfigureAwait(false) });
+
+        /// <summary>Checks the second step and answers the token, as the first step would have.</summary>
+        [HttpPost]
+        [AllowAnonymousUser]
+        public async Task<IActionResult> SecondStepVerify([FromBody] SecondStepRequest model)
+            => Ok(await HttpContext.RequestServices.GetRequiredService<TwoStepService>().VerifyAsync(model).ConfigureAwait(false));
 
         [HttpPost]
         [AllowAnonymousUser]

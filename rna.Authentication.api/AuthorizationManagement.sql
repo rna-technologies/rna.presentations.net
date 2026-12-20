@@ -16,6 +16,8 @@
     AppAppearances       Each app's look (theme and branding) from Authorization -> Settings, and whether the app
                          may change it from its own Settings (AppTheme document).
     AppProfileSettings   Which sections of My profile each app shows (Authorization -> Settings); no row: all.
+    SignInRules          How people sign in: per app (app:{id}) or per person (user:{id}); no row: password or code, no second step.
+    DirectorySettings    The Active Directory (LDAP) connection for signing in with a Windows password.
     GrantPolicies        Admin rights: what holders of an Authorization-app role may give to other people (RoleId),
                          or that narrowed for one person (UserId). Rules is JSON.
 
@@ -183,6 +185,40 @@ BEGIN
         [UpdatedAt]       datetime2      NOT NULL,
         [UpdatedByUserId] nvarchar(450)  NULL,
         CONSTRAINT [PK_AppProfileSettings] PRIMARY KEY ([AppId])
+    );
+END;
+GO
+
+-- How people sign in (Authorization -> Settings -> Sign-in, and a person's own rule) and the Active Directory connection;
+-- same as migration SignInRules.
+IF OBJECT_ID(N'[dbo].[SignInRules]', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[SignInRules]
+    (
+        [Key]             nvarchar(500)  NOT NULL,
+        [FirstSteps]      nvarchar(100)  NOT NULL,
+        [SecondSteps]     nvarchar(100)  NOT NULL,
+        [SecondStep]      nvarchar(20)   NOT NULL,
+        [UpdatedAt]       datetime2      NOT NULL,
+        [UpdatedByUserId] nvarchar(450)  NULL,
+        CONSTRAINT [PK_SignInRules] PRIMARY KEY ([Key])
+    );
+END;
+
+IF OBJECT_ID(N'[dbo].[DirectorySettings]', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[DirectorySettings]
+    (
+        [Id]              int            NOT NULL,
+        [Enabled]         bit            NOT NULL,
+        [Host]            nvarchar(255)  NOT NULL,
+        [Port]            int            NOT NULL,
+        [UseSsl]          bit            NOT NULL,
+        [Domain]          nvarchar(255)  NOT NULL,
+        [BindMode]        nvarchar(20)   NOT NULL,
+        [UpdatedAt]       datetime2      NOT NULL,
+        [UpdatedByUserId] nvarchar(450)  NULL,
+        CONSTRAINT [PK_DirectorySettings] PRIMARY KEY ([Id])
     );
 END;
 GO

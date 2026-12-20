@@ -16,7 +16,7 @@ partial class AuthorizationAdminContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220111619_AppProfileSettings";
+    public override string LastMigrationId => "20261220184754_SignInRules";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -193,6 +193,47 @@ partial class AuthorizationAdminContextModelSnapshot : ModelSnapshot
                 b.ToTable("AppProfileSettings");
             });
 
+        modelBuilder.Entity("rna.Authorization.Application.Management.Data.DirectorySettings", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("int");
+
+                b.Property<string>("BindMode")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<string>("Domain")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("nvarchar(255)");
+
+                b.Property<bool>("Enabled")
+                    .HasColumnType("bit");
+
+                b.Property<string>("Host")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("nvarchar(255)");
+
+                b.Property<int>("Port")
+                    .HasColumnType("int");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("UpdatedByUserId")
+                    .HasMaxLength(450)
+                    .HasColumnType("nvarchar(450)");
+
+                b.Property<bool>("UseSsl")
+                    .HasColumnType("bit");
+
+                b.HasKey("Id");
+
+                b.ToTable("DirectorySettings");
+            });
+
         modelBuilder.Entity("rna.Authorization.Application.Management.Data.GrantPolicy", b =>
             {
                 var id = b.Property<int>("Id")
@@ -266,6 +307,39 @@ partial class AuthorizationAdminContextModelSnapshot : ModelSnapshot
                     .HasFilter("[ExpiresAt] IS NOT NULL AND [ExpiredAt] IS NULL");
 
                 b.ToTable("ScopeClaimTerms");
+            });
+
+        modelBuilder.Entity("rna.Authorization.Application.Management.Data.SignInRule", b =>
+            {
+                b.Property<string>("Key")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<string>("FirstSteps")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<string>("SecondStep")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<string>("SecondSteps")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("UpdatedByUserId")
+                    .HasMaxLength(450)
+                    .HasColumnType("nvarchar(450)");
+
+                b.HasKey("Key");
+
+                b.ToTable("SignInRules");
             });
 
         modelBuilder.Entity("rna.Authorization.Application.Management.Data.UserAccountStatus", b =>

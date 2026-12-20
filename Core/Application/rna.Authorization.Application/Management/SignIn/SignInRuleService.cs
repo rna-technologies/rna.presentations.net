@@ -1,0 +1,272 @@
+using Microsoft.Extensions.DependencyInjection;
+using rna.Authorization.Application.Management.Data;
+using rna.Core.Identity.Infrastructure.Services;
+
+namespace rna.Authorization.Application.Management.SignIn;
+
+/// <summary>The ways to sign in that a rule can allow.</summary>
+public static class SignInSteps
+{
+    // First step
+    public const string Password = "password";
+    /// <summary>The Windows (Active Directory) password, checked against the domain (Authorization → Settings → Active Directory).</summary>
+    public const string Directory = "directory";
+    /// <summary>A one-time code sent by email or SMS instead of a password (LocalAccount/UserCodeSignIn).</summary>
+    public const string Code = "code";
+
+    // Second step
+    /// <summary>A code from an authenticator app (Microsoft Authenticator, Google Authenticator, Authy …: TOTP).</summary>
+    public const string Authenticator = "authenticator";
+    public const string Email = "email";
+    public const string Sms = "sms";
+
+    public static readonly string[] First = [Password, Directory, Code];
+    public static readonly string[] Second = [Authenticator, Email, Sms];
+
+    // When the second step is asked
+    public const string None = "none";
+    /// <summary>Only of people who set up an authenticator app themselves (My profile → Security).</summary>
+    public const string Optional = "optional";
+    public const string Required = "required";
+    public static readonly string[] Modes = [None, Optional, Required];
+}
+
+public class SignInRuleModel
+{
+    public List<string> FirstSteps { get; set; } = [];
+    public List<string> SecondSteps { get; set; } = [];
+    public string SecondStep { get; set; } = SignInSteps.None;
+    /// <summary>Where the rule comes from: default (nothing set), app or user.</summary>
+    public string Source { get; set; } = "default";
+    public DateTime? UpdatedAt { get; set; }
+
+    /// <summary>Nothing set: as before this feature (password or one-time code, no second step).</summary>
+    public static SignInRuleModel Default() => new()
+    {
+        FirstSteps = [SignInSteps.Password, SignInSteps.Code],
+        SecondSteps = [.. SignInSteps.Second],
+        SecondStep = SignInSteps.None,
+    };
+
+    public bool Allows(string firstStep) => FirstSteps.Contains(firstStep);
+}
+
+public class AppSignInRuleModel
+{
+    public int AppId { get; set; }
+    public string AppName { get; set; } = "";
+    /// <summary>The app's rule, or the default when it has none (Source says which).</summary>
+    public SignInRuleModel Rule { get; set; } = SignInRuleModel.Default();
+}
+
+/// <summary>A person's Sign-in &amp; security page: their own rule, Windows account and authenticator.</summary>
+public class UserSignInModel
+{
+    /// <summary>Their own rule; null when the rule of each app applies.</summary>
+    public SignInRuleModel? Rule { get; set; }
+    /// <summary>The Windows account an administrator set; null when it is their user name.</summary>
+    public string? DirectoryAccount { get; set; }
+    public string? UserName { get; set; }
+    public bool DirectoryReady { get; set; }
+    public bool Authenticator { get; set; }
+    public int RecoveryCodesLeft { get; set; }
+}
+
+public class SaveSignInRuleModel
+{
+    public List<string> FirstSteps { get; set; } = [];
+    public List<string> SecondSteps { get; set; } = [];
+    public string SecondStep { get; set; } = SignInSteps.None;
+}
+
+/// <summary>
+/// Which ways of signing in each app allows (Authorization → Settings), and a person's own rule (their Sign-in &amp;
+/// security page), which wins in every app. Read on every sign-in by <see cref="Accounts.SignInGuardAttribute"/>.
+/// While the table does not exist, or nothing is set, sign-in works as before.
+/// </summary>
+public sealed class SignInRuleService(IIdentityService identity, AuthorizationAdminContext admin, IServiceProvider services)
+{
+    public static string AppKey(int appId) => $"app:{appId}";
+    public static string UserKey(string userId) => $"user:{userId}";
+
+    /// <summary>The rule for a person signing in to an app: theirs, else the app's, else the default.</summary>
+    public SignInRuleModel Resolve(string userId, string? appName)
+    {
+        var keys = new List<string> { UserKey(userId) };
+        int? appId = null;
+        if (!string.IsNullOrWhiteSpace(appName))
+        {
+            var name = appName.Trim().ToLower();
+            appId = identity.Set<App>().AsNoTracking().Where(a => a.Name.ToLower().Trim() == name).Select(a => (int?)a.Id).FirstOrDefault();
+            if (appId is { } id) keys.Add(AppKey(id));
+        }
+        var rows = ManagementTables.Read(() => admin.SignInRules.AsNoTracking().Where(r => keys.Contains(r.Key)).ToList(), []);
+        var row = rows.FirstOrDefault(r => r.Key == keys[0]) ?? rows.FirstOrDefault();
+        return row is null ? SignInRuleModel.Default() : ToModel(row);
+    }
+
+    /// <summary>The app's own rule (Source app), or the default.</summary>
+    public SignInRuleModel ForApp(int appId)
+    {
+        var row = ManagementTables.Read(() => admin.SignInRules.AsNoTracking().FirstOrDefault(r => r.Key == AppKey(appId)), null);
+        return row is null ? SignInRuleModel.Default() : ToModel(row);
+    }
+
+    /// <summary>The person's own rule, if they have one.</summary>
+    public SignInRuleModel? ForUser(string userId)
+    {
+        var row = ManagementTables.Read(() => admin.SignInRules.AsNoTracking().FirstOrDefault(r => r.Key == UserKey(userId)), null);
+        return row is null ? null : ToModel(row);
+    }
+
+    // ---- Authorization → Settings (apps the administrator manages) ----
+
+    public List<AppSignInRuleModel> Apps()
+    {
+        var scope = Scope;
+        var apps = scope.Apps().OrderBy(a => a.Name).Select(a => new { a.Id, a.Name }).ToList();
+        var keys = apps.Select(a => AppKey(a.Id)).ToList();
+        var rows = ManagementTables.Read(() => admin.SignInRules.AsNoTracking().Where(r => keys.Contains(r.Key)).ToList(), []).ToDictionary(r => r.Key);
+        return apps.Select(a => new AppSignInRuleModel
+        {
+            AppId = a.Id,
+            AppName = a.Name,
+            Rule = rows.TryGetValue(AppKey(a.Id), out var row) ? ToModel(row) : SignInRuleModel.Default(),
+        }).ToList();
+    }
+
+    public AppSignInRuleModel SaveApp(int appId, SaveSignInRuleModel model)
+    {
+        var app = EnsureApp(appId);
+        var row = Save(AppKey(app.Id), model);
+        return new AppSignInRuleModel { AppId = app.Id, AppName = app.Name, Rule = ToModel(row) };
+    }
+
+    public void ResetApp(int appId)
+    {
+        EnsureApp(appId);
+        Remove(AppKey(appId));
+    }
+
+    // ---- A person's own rule (their Sign-in & security page) ----
+
+    public SignInRuleModel SaveUser(string userId, SaveSignInRuleModel model)
+    {
+        var user = Scope.EnsureCanManageAccount(userId);
+        return ToModel(Save(UserKey(user.Id), model));
+    }
+
+    public void ResetUser(string userId)
+    {
+        var user = Scope.EnsureCanManageAccount(userId);
+        Remove(UserKey(user.Id));
+    }
+
+    public async Task<UserSignInModel> UserAsync(string userId)
+    {
+        var id = Scope.EnsureCanManageUser(userId).Id;
+        var users = services.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<User>>();
+        var user = await users.FindByIdAsync(id).ConfigureAwait(false);
+        if (user is null) this.ThrowException("The user could not be found");
+        var claims = await users.GetClaimsAsync(user!).ConfigureAwait(false);
+        var two = services.GetRequiredService<TwoStepService>();
+        return new UserSignInModel
+        {
+            Rule = ForUser(id),
+            DirectoryAccount = claims.FirstOrDefault(c => c.Type == DirectoryService.AccountClaim)?.Value,
+            UserName = user!.UserName,
+            DirectoryReady = services.GetRequiredService<DirectoryService>().IsReady(),
+            Authenticator = await two.HasAuthenticatorAsync(user).ConfigureAwait(false),
+            RecoveryCodesLeft = await users.CountRecoveryCodesAsync(user).ConfigureAwait(false),
+        };
+    }
+
+    public async Task<UserSignInModel> SetDirectoryAccountAsync(string userId, string? account)
+    {
+        var id = Scope.EnsureCanManageAccount(userId).Id;
+        var users = services.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<User>>();
+        var user = await users.FindByIdAsync(id).ConfigureAwait(false);
+        if (user is null) this.ThrowException("The user could not be found");
+        account = account?.Trim();
+        if (account is { Length: > 256 }) this.ThrowException("The Windows account is too long");
+        await services.GetRequiredService<DirectoryService>().SetAccountAsync(user!, string.Equals(account, user!.UserName, StringComparison.OrdinalIgnoreCase) ? null : account).ConfigureAwait(false);
+        return await UserAsync(id).ConfigureAwait(false);
+    }
+
+    /// <summary>A lost or replaced phone: removes their authenticator; they set up a new one (at sign-in, if it is required).</summary>
+    public async Task<UserSignInModel> RemoveAuthenticatorAsync(string userId)
+    {
+        var id = Scope.EnsureCanManageAccount(userId).Id;
+        var users = services.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<User>>();
+        var user = await users.FindByIdAsync(id).ConfigureAwait(false);
+        if (user is null) this.ThrowException("The user could not be found");
+        await services.GetRequiredService<TwoStepService>().RemoveAsync(user!).ConfigureAwait(false);
+        return await UserAsync(id).ConfigureAwait(false);
+    }
+
+    private AdminScope Scope => services.GetRequiredService<AdminScope>();
+
+    private App EnsureApp(int appId)
+    {
+        var scope = Scope;
+        var app = scope.Db.Set<App>().AsNoTracking().FirstOrDefault(a => a.Id == appId);
+        if (app is null) this.ThrowException("The app could not be found");
+        if (!scope.IsPowerUser && !scope.Apps().Any(a => a.Id == appId)) this.ThrowException("You do not manage this app");
+        return app!;
+    }
+
+    private SignInRule Save(string key, SaveSignInRuleModel model)
+    {
+        var first = Clean(model.FirstSteps, SignInSteps.First, "first step");
+        var second = Clean(model.SecondSteps, SignInSteps.Second, "second step");
+        var mode = (model.SecondStep ?? SignInSteps.None).Trim().ToLowerInvariant();
+        if (!SignInSteps.Modes.Contains(mode)) this.ThrowException($"Unknown second-step setting: {mode}");
+        if (first.Count == 0) this.ThrowException("Allow at least one way to sign in");
+        if (mode != SignInSteps.None && second.Count == 0) this.ThrowException("Choose at least one way to do the second step, or turn the second step off");
+        if (mode == SignInSteps.Optional && !second.Contains(SignInSteps.Authenticator))
+            this.ThrowException("An optional second step is for people who set up an authenticator app: allow the authenticator app, or make the second step required");
+        if (first.Contains(SignInSteps.Directory) && !services.GetRequiredService<DirectoryService>().IsReady())
+            this.ThrowException("Set up the Active Directory connection first (Settings → Active Directory)");
+
+        if (!ManagementTables.Read(() => { _ = admin.SignInRules.Any(); return true; }, false))
+            admin.ThrowException("The sign-in rules table has not been created. Apply the AuthorizationAdminContext migrations or run AuthorizationManagement.sql again.");
+
+        var row = admin.SignInRules.FirstOrDefault(r => r.Key == key);
+        if (row is null) admin.SignInRules.Add(row = new SignInRule { Key = key });
+        row.FirstSteps = string.Join(',', first);
+        row.SecondSteps = string.Join(',', second);
+        row.SecondStep = mode;
+        row.UpdatedAt = DateTime.UtcNow;
+        row.UpdatedByUserId = Scope.UserId;
+        admin.SaveChanges();
+        return row;
+    }
+
+    private void Remove(string key)
+    {
+        var row = ManagementTables.Read(() => admin.SignInRules.FirstOrDefault(r => r.Key == key), null);
+        if (row is null) return;
+        admin.SignInRules.Remove(row);
+        admin.SaveChanges();
+    }
+
+    private List<string> Clean(IEnumerable<string>? values, string[] known, string what)
+    {
+        var list = (values ?? []).Select(v => v?.Trim().ToLowerInvariant() ?? "").Where(v => v != "").Distinct().ToList();
+        var unknown = list.FirstOrDefault(v => !known.Contains(v));
+        if (unknown is not null) this.ThrowException($"Unknown {what}: {unknown}");
+        return known.Where(list.Contains).ToList();
+    }
+
+    private static List<string> Split(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? [] : value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+
+    private static SignInRuleModel ToModel(SignInRule row) => new()
+    {
+        FirstSteps = Split(row.FirstSteps),
+        SecondSteps = Split(row.SecondSteps),
+        SecondStep = SignInSteps.Modes.Contains(row.SecondStep) ? row.SecondStep : SignInSteps.None,
+        Source = row.Key.StartsWith("user:") ? "user" : "app",
+        UpdatedAt = row.UpdatedAt,
+    };
+}
