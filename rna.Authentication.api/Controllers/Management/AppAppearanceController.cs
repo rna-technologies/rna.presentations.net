@@ -22,6 +22,15 @@ public class AppAppearanceController : RnaBaseController
     [HttpPut]
     public IActionResult Put([FromBody] SaveAppAppearanceModel model) => Ok(Appearance.Save(model));
 
+    /// <summary>Shows or hides the theme buttons (Appearance, light/dark) in an app.</summary>
+    [HttpPut("theme-buttons")]
+    public IActionResult PutThemeButtons([FromQuery] int appId, [FromBody] ThemeButtonsModel model) => Ok(Appearance.SetThemeButtons(appId, model?.Show ?? false));
+
+    public class ThemeButtonsModel
+    {
+        public bool Show { get; set; }
+    }
+
     /// <summary>Which sections of My profile each app the administrator manages shows.</summary>
     [HttpGet("profile")]
     public IActionResult GetProfile() => Ok(HttpContext.RequestServices.GetRequiredService<ProfileSettingsService>().List());

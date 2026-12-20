@@ -15,6 +15,7 @@
     AppApis              Which API serves which app.
     AppAppearances       Each app's look (theme and branding) from Authorization -> Settings, and whether the app
                          may change it from its own Settings (AppTheme document).
+                         Also whether the apps show the theme buttons (ShowThemeButtons, off by default).
     AppProfileSettings   Which sections of My profile each app shows (Authorization -> Settings); no row: all.
     SignInRules          How people sign in: per app (app:{id}) or per person (user:{id}); no row: password or code, no second step.
     DirectorySettings    The Active Directory (LDAP) connection for signing in with a Windows password.
@@ -175,6 +176,13 @@ BEGIN
         CONSTRAINT [PK_AppAppearances] PRIMARY KEY ([AppId])
     );
 END;
+GO
+
+-- Whether each app shows the theme buttons (off by default), and which rows are looks; same as migration AppThemeButtons.
+IF COL_LENGTH(N'dbo.AppAppearances', N'HasLook') IS NULL
+    ALTER TABLE [dbo].[AppAppearances] ADD [HasLook] bit NOT NULL CONSTRAINT [DF_AppAppearances_HasLook] DEFAULT CAST(1 AS bit);
+IF COL_LENGTH(N'dbo.AppAppearances', N'ShowThemeButtons') IS NULL
+    ALTER TABLE [dbo].[AppAppearances] ADD [ShowThemeButtons] bit NOT NULL CONSTRAINT [DF_AppAppearances_ShowThemeButtons] DEFAULT CAST(0 AS bit);
 GO
 
 -- Which sections of My profile each app shows (Authorization -> Settings); same as migration AppProfileSettings.

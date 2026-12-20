@@ -19,6 +19,8 @@ public class AppAppearanceModel
     public string? Tagline { get; set; }
     public string? LogoUrl { get; set; }
     public bool AllowInApp { get; set; }
+    /// <summary>The apps show the theme buttons (Appearance, light/dark). Off by default: everyone sees the app's look.</summary>
+    public bool ShowThemeButtons { get; set; }
     public DateTime? UpdatedAt { get; set; }
 }
 
@@ -36,6 +38,8 @@ public class SaveAppAppearanceModel
     public string? LogoUrl { get; set; }
     /// <summary>Ignored when saved from inside the app.</summary>
     public bool AllowInApp { get; set; }
+    /// <summary>Show the theme buttons in the app; null keeps it as it is. Ignored when saved from inside the app.</summary>
+    public bool? ShowThemeButtons { get; set; }
 }
 
 /// <summary>
@@ -90,20 +94,54 @@ public sealed class AppAppearanceService(AdminScope scope, AuthorizationAdminCon
         var app = ManagedApp(model.AppId);
         var row = Upsert(app, model);
         row.AllowInApp = model.AllowInApp;
+        if (model.ShowThemeButtons is { } show) row.ShowThemeButtons = show;
         admin.SaveChanges();
         if (model.AllowInApp) EnsureInAppDocument(app);
         return ToModel(app, row);
     }
 
-    /// <summary>Back to the default look; the apps then let each person choose again.</summary>
+    /// <summary>Back to the default look. Whether the theme buttons show is kept.</summary>
     public void Reset(int appId)
     {
         var app = ManagedApp(appId);
         EnsureTable();
         var row = admin.AppAppearances.FirstOrDefault(r => r.AppId == app.Id);
         if (row is null) return;
-        admin.AppAppearances.Remove(row);
+        if (row.ShowThemeButtons)
+        {
+            row.HasLook = false;
+            row.Mode = row.Accent = row.Background = row.Corners = row.Density = row.Motion = null;
+            row.DisplayName = row.Tagline = row.LogoUrl = null;
+            row.AllowInApp = false;
+            row.UpdatedAt = DateTime.UtcNow;
+            row.UpdatedByUserId = scope.UserId;
+        }
+        else admin.AppAppearances.Remove(row);
         admin.SaveChanges();
+    }
+
+    /// <summary>Shows or hides the theme buttons in the app; its look is left as it is.</summary>
+    public AppAppearanceModel SetThemeButtons(int appId, bool show)
+    {
+        var app = ManagedApp(appId);
+        EnsureTable();
+        var row = admin.AppAppearances.FirstOrDefault(r => r.AppId == app.Id);
+        if (row is null)
+        {
+            if (!show) return ToModel(app, null);
+            admin.AppAppearances.Add(row = new AppAppearance { AppId = app.Id, HasLook = false });
+        }
+        row.ShowThemeButtons = show;
+        row.UpdatedAt = DateTime.UtcNow;
+        row.UpdatedByUserId = scope.UserId;
+        if (!show && !row.HasLook)
+        {
+            admin.AppAppearances.Remove(row);
+            admin.SaveChanges();
+            return ToModel(app, null);
+        }
+        admin.SaveChanges();
+        return ToModel(app, row);
     }
 
     // The app's own Settings (AppTheme document) ------------------------------------------------------------
@@ -165,6 +203,7 @@ public sealed class AppAppearanceService(AdminScope scope, AuthorizationAdminCon
         row.DisplayName = Text(model.DisplayName, 100, "display name");
         row.Tagline = Text(model.Tagline, 200, "tagline");
         row.LogoUrl = Logo(model.LogoUrl);
+        row.HasLook = true;
         row.UpdatedAt = DateTime.UtcNow;
         row.UpdatedByUserId = scope.UserId;
         return row;
@@ -216,7 +255,7 @@ public sealed class AppAppearanceService(AdminScope scope, AuthorizationAdminCon
     {
         AppId = app.Id,
         AppName = app.Name,
-        IsSet = row is not null,
+        IsSet = row is { HasLook: true },
         Mode = row?.Mode,
         Accent = row?.Accent,
         Background = row?.Background,
@@ -227,6 +266,7 @@ public sealed class AppAppearanceService(AdminScope scope, AuthorizationAdminCon
         Tagline = row?.Tagline,
         LogoUrl = row?.LogoUrl,
         AllowInApp = row?.AllowInApp ?? false,
+        ShowThemeButtons = row?.ShowThemeButtons ?? false,
         UpdatedAt = row?.UpdatedAt,
     };
 }

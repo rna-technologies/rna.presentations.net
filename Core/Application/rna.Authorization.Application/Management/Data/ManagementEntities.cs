@@ -90,6 +90,13 @@ public class AppAppearance
     public string? LogoUrl { get; set; }
     /// <summary>The app may change its own look from its Settings (people with the AppTheme document).</summary>
     public bool AllowInApp { get; set; }
+    /// <summary>
+    /// The app has a look of its own (the fields above). False for a row kept only for <see cref="ShowThemeButtons"/>:
+    /// the app then looks as by default. Rows from before this column are looks (the column defaults to 1).
+    /// </summary>
+    public bool HasLook { get; set; } = true;
+    /// <summary>The apps show the theme buttons (Appearance, light/dark), so each person may choose. Off by default.</summary>
+    public bool ShowThemeButtons { get; set; }
     public DateTime UpdatedAt { get; set; }
     public string? UpdatedByUserId { get; set; }
 }
