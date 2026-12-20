@@ -39,6 +39,8 @@ public class SignInRuleModel
     /// <summary>Where the rule comes from: default (nothing set), app or user.</summary>
     public string Source { get; set; } = "default";
     public DateTime? UpdatedAt { get; set; }
+    /// <summary>The app whose rule this is (when it is an app's), for the wording of codes and authenticator entries.</summary>
+    public string? AppName { get; set; }
 
     /// <summary>Nothing set: as before this feature (password or one-time code, no second step).</summary>
     public static SignInRuleModel Default() => new()
@@ -89,20 +91,41 @@ public sealed class SignInRuleService(IIdentityService identity, AuthorizationAd
     public static string AppKey(int appId) => $"app:{appId}";
     public static string UserKey(string userId) => $"user:{userId}";
 
-    /// <summary>The rule for a person signing in to an app: theirs, else the app's, else the default.</summary>
-    public SignInRuleModel Resolve(string userId, string? appName)
+    /// <summary>
+    /// The rule for a person signing in: theirs, else the app's, else the default. A sign-in that is not for one app
+    /// (<paramref name="forApp"/> false, or a name that is no registered app: the Inventory/Accounting suite signs in
+    /// once as "Authentication", then opens any of its apps) gets the strictest rule of the apps the person can open.
+    /// </summary>
+    public SignInRuleModel Resolve(string userId, string? appName, bool forApp = true)
     {
-        var keys = new List<string> { UserKey(userId) };
-        int? appId = null;
+        var own = ManagementTables.Read(() => admin.SignInRules.AsNoTracking().FirstOrDefault(r => r.Key == UserKey(userId)), null);
+        if (own is not null) return ToModel(own);
+
+        App? app = null;
         if (!string.IsNullOrWhiteSpace(appName))
         {
             var name = appName.Trim().ToLower();
-            appId = identity.Set<App>().AsNoTracking().Where(a => a.Name.ToLower().Trim() == name).Select(a => (int?)a.Id).FirstOrDefault();
-            if (appId is { } id) keys.Add(AppKey(id));
+            app = identity.Set<App>().AsNoTracking().FirstOrDefault(a => a.Name.ToLower().Trim() == name);
         }
+        if (app is not null && forApp)
+        {
+            var row = ManagementTables.Read(() => admin.SignInRules.AsNoTracking().FirstOrDefault(r => r.Key == AppKey(app.Id)), null);
+            return row is null ? SignInRuleModel.Default() : ToModel(row, app.Name);
+        }
+
+        // Not for one app: the strictest rule of the apps they can open (and of the named app, if any).
+        var appIds = identity.Set<ScopeClaim>().AsNoTracking().Where(c => c.UserId == userId && c.IsAtive).Select(c => c.AppId).Distinct().ToList();
+        if (app is not null) appIds.Add(app.Id);
+        var keys = appIds.Distinct().Select(AppKey).ToList();
         var rows = ManagementTables.Read(() => admin.SignInRules.AsNoTracking().Where(r => keys.Contains(r.Key)).ToList(), []);
-        var row = rows.FirstOrDefault(r => r.Key == keys[0]) ?? rows.FirstOrDefault();
-        return row is null ? SignInRuleModel.Default() : ToModel(row);
+        var strictest = rows
+            .OrderByDescending(r => Array.IndexOf(SignInSteps.Modes, r.SecondStep))
+            .ThenBy(r => Split(r.FirstSteps).Count)
+            .FirstOrDefault();
+        if (strictest is null) return SignInRuleModel.Default();
+        var id = int.Parse(strictest.Key["app:".Length..]);
+        var strictName = identity.Set<App>().AsNoTracking().Where(a => a.Id == id).Select(a => a.Name).FirstOrDefault();
+        return ToModel(strictest, strictName);
     }
 
     /// <summary>The app's own rule (Source app), or the default.</summary>
@@ -261,8 +284,9 @@ public sealed class SignInRuleService(IIdentityService identity, AuthorizationAd
     private static List<string> Split(string? value) =>
         string.IsNullOrWhiteSpace(value) ? [] : value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
 
-    private static SignInRuleModel ToModel(SignInRule row) => new()
+    private static SignInRuleModel ToModel(SignInRule row, string? appName = null) => new()
     {
+        AppName = appName,
         FirstSteps = Split(row.FirstSteps),
         SecondSteps = Split(row.SecondSteps),
         SecondStep = SignInSteps.Modes.Contains(row.SecondStep) ? row.SecondStep : SignInSteps.None,

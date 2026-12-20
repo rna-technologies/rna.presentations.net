@@ -66,7 +66,7 @@ public sealed class SignInGuardAttribute : Attribute, IAsyncActionFilter
         var rule = SignInRuleModel.Default();
         if (user is not null)
         {
-            try { rule = services.GetRequiredService<SignInRuleService>().Resolve(user.Id, appName); }
+            try { rule = services.GetRequiredService<SignInRuleService>().Resolve(user.Id, appName, ForApp(context.ActionArguments.Values)); }
             catch { /* sign in as before */ }
         }
         var firstStep = withPassword ? SignInSteps.Password : SignInSteps.Code;
@@ -164,7 +164,7 @@ public sealed class SignInGuardAttribute : Attribute, IAsyncActionFilter
         if (!failed && user is not null && result is ObjectResult { Value: TokenResult token })
         {
             var (challenge, refusal) = await services.GetRequiredService<TwoStepService>()
-                .ChallengeAsync(user, rule, token, appName, credential, firstStep).ConfigureAwait(false);
+                .ChallengeAsync(user, rule, token, rule.AppName ?? appName, credential, firstStep).ConfigureAwait(false);
             if (refusal is not null)
             {
                 Answer(new BadRequestObjectResult(new BadRequestModel { error = refusal }));
@@ -215,6 +215,11 @@ public sealed class SignInGuardAttribute : Attribute, IAsyncActionFilter
         }
         return (null, null);
     }
+
+    /// <summary>Whether the sign-in is for one app (it asks to check access to it: ValidateAppAcess / ValidateAppAccess).</summary>
+    private static bool ForApp(IEnumerable<object?> arguments) => arguments
+        .Where(a => a is not null and not string)
+        .Any(a => (a!.GetType().GetProperty("ValidateAppAcess") ?? a.GetType().GetProperty("ValidateAppAccess"))?.GetValue(a) is true);
 
     /// <summary>The password of a password sign-in; null for a code sign-in.</summary>
     private static string? Password(IEnumerable<object?> arguments) => arguments
