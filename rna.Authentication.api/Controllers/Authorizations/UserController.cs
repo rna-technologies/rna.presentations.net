@@ -153,10 +153,22 @@ namespace rna.Authentication.api.Controllers.Authorizations
             return base.ChangeUserPassword(model);
         }
 
-        public override Task<IActionResult> ResetUserPassword([FromBody] ResetUserPasswordModel model)
+        /// <summary>
+        /// Resets the password; with ?notifyEmail=true / ?notifySms=true it also sends the new one to the person, and with
+        /// ?requireChange=true asks them to choose their own at the next sign-in. Without them it answers 204 as before.
+        /// </summary>
+        public override async Task<IActionResult> ResetUserPassword([FromBody] ResetUserPasswordModel model)
         {
             Admin.EnsureCanManageAccount(model?.UserId);
-            return base.ResetUserPassword(model);
+            var result = await base.ResetUserPassword(model).ConfigureAwait(false);
+
+            bool Flag(string key) => bool.TryParse(Request.Query[key], out var on) && on;
+            bool email = Flag("notifyEmail"), sms = Flag("notifySms"), requireChange = Flag("requireChange");
+            if (!email && !sms && !requireChange) return result;
+
+            var outcome = await HttpContext.RequestServices.GetRequiredService<PasswordResetNotifier>()
+                .AfterResetAsync(model!.UserId, model.NewPassword, email, sms, requireChange).ConfigureAwait(false);
+            return Ok(outcome);
         }
 
         public override Task<IActionResult> UploadDefaultUsers(CancellationToken cancellationToken)

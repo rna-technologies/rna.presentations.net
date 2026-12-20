@@ -284,6 +284,12 @@ public sealed class ActivityService(AdminScope scope, AuthorizationAdminContext 
 
     private static string? Method(AuditEntry e)
     {
+        // Password changes and resets are recorded with the sign-ins; their method says what happened (e.g. "Sent by email").
+        if (e.RequestAction is { } action && action != SignInAudit.SignedIn)
+        {
+            var method = AuditChange.Parse(e.MetaData).Value("Method");
+            return method is null or AuditChange.Blank ? action : $"{action} · {method}";
+        }
         var app = AuditChange.Parse(e.MetaData).Value("App");
         return app is null or AuditChange.Blank ? "Signed in" : $"Signed in to {app}";
     }
