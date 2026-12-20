@@ -10,6 +10,9 @@
                          the columns that are filtered on are sized so they can be indexed.
     ScopeClaimTerms      End dates and notes of access lines (ScopeClaims).
     UserAccountStatuses  Accounts an administrator turned off, and offboarding.
+    ApiDocumentReports,  The document catalog: each API writes the documents it protects when it starts (rna package
+    ApiDocuments         0.10.112 and later); the Authorization app shows them on each app's page to register them.
+    AppApis              Which API serves which app.
     GrantPolicies        Admin rights: what holders of an Authorization-app role may give to other people (RoleId),
                          or that narrowed for one person (UserId). Rules is JSON.
 
@@ -99,6 +102,49 @@ BEGIN
     CREATE UNIQUE INDEX UX_GrantPolicies_RoleId ON dbo.GrantPolicies (RoleId) WHERE RoleId IS NOT NULL;
     CREATE UNIQUE INDEX UX_GrantPolicies_UserId ON dbo.GrantPolicies (UserId) WHERE UserId IS NOT NULL;
 END
+GO
+
+-- The document catalog (same as the EF migration DocumentCatalog).
+IF OBJECT_ID(N'[dbo].[ApiDocumentReports]', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[ApiDocumentReports]
+    (
+        [ApiName]        nvarchar(200)  NOT NULL,
+        [Apps]           nvarchar(1000) NULL,
+        [ReportedAt]     datetime2      NOT NULL,
+        [PackageVersion] nvarchar(50)   NULL,
+        [Host]           nvarchar(200)  NULL,
+        CONSTRAINT [PK_ApiDocumentReports] PRIMARY KEY ([ApiName])
+    );
+END;
+
+IF OBJECT_ID(N'[dbo].[ApiDocuments]', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[ApiDocuments]
+    (
+        [Id]                int IDENTITY(1,1) NOT NULL,
+        [ApiName]           nvarchar(200)     NOT NULL,
+        [DocumentName]      nvarchar(450)     NOT NULL,
+        [Operations]        nvarchar(10)      NULL,
+        [AllowsAnyCategory] bit               NOT NULL,
+        [FirstReportedAt]   datetime2         NOT NULL,
+        [LastReportedAt]    datetime2         NOT NULL,
+        CONSTRAINT [PK_ApiDocuments] PRIMARY KEY ([Id])
+    );
+    CREATE UNIQUE INDEX [UX_ApiDocuments_ApiName_DocumentName] ON [dbo].[ApiDocuments] ([ApiName], [DocumentName]);
+END;
+
+IF OBJECT_ID(N'[dbo].[AppApis]', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[AppApis]
+    (
+        [AppId]          int           NOT NULL,
+        [ApiName]        nvarchar(200) NOT NULL,
+        [LinkedAt]       datetime2     NOT NULL,
+        [LinkedByUserId] nvarchar(450) NULL,
+        CONSTRAINT [PK_AppApis] PRIMARY KEY ([AppId])
+    );
+END;
 GO
 
 /*

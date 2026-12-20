@@ -53,6 +53,7 @@ public static class ManagementServiceCollectionExtensions
         services.AddScoped<Grants.GrantService>();
         services.AddScoped<Grants.GrantPolicyService>();
         services.AddScoped<Access.OwnPermissionsService>();
+        services.AddScoped<Roles.DocumentSyncService>();
         services.AddScoped<AccessService>();
         services.AddScoped<AccountService>();
         services.AddHttpContextAccessor();

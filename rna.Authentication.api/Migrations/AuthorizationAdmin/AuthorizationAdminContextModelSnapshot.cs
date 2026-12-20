@@ -16,7 +16,7 @@ partial class AuthorizationAdminContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219211213_AuthorizationAppSetup";
+    public override string LastMigrationId => "20261219234017_DocumentCatalog";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -26,6 +26,94 @@ partial class AuthorizationAdminContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
         SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+
+        modelBuilder.Entity("rna.Authorization.Application.Management.Data.ApiDocument", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<bool>("AllowsAnyCategory")
+                    .HasColumnType("bit");
+
+                b.Property<string>("ApiName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("DocumentName")
+                    .IsRequired()
+                    .HasMaxLength(450)
+                    .HasColumnType("nvarchar(450)");
+
+                b.Property<DateTime>("FirstReportedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<DateTime>("LastReportedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("Operations")
+                    .HasMaxLength(10)
+                    .HasColumnType("nvarchar(10)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ApiName", "DocumentName")
+                    .IsUnique()
+                    .HasDatabaseName("UX_ApiDocuments_ApiName_DocumentName");
+
+                b.ToTable("ApiDocuments");
+            });
+
+        modelBuilder.Entity("rna.Authorization.Application.Management.Data.ApiDocumentReport", b =>
+            {
+                b.Property<string>("ApiName")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("Apps")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<string>("Host")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("PackageVersion")
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.Property<DateTime>("ReportedAt")
+                    .HasColumnType("datetime2");
+
+                b.HasKey("ApiName");
+
+                b.ToTable("ApiDocumentReports");
+            });
+
+        modelBuilder.Entity("rna.Authorization.Application.Management.Data.AppApi", b =>
+            {
+                b.Property<int>("AppId")
+                    .HasColumnType("int");
+
+                b.Property<string>("ApiName")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<DateTime>("LinkedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("LinkedByUserId")
+                    .HasMaxLength(450)
+                    .HasColumnType("nvarchar(450)");
+
+                b.HasKey("AppId");
+
+                b.ToTable("AppApis");
+            });
 
         modelBuilder.Entity("rna.Authorization.Application.Management.Data.GrantPolicy", b =>
             {

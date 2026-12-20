@@ -1,4 +1,5 @@
-﻿using rna.Core.Infrastructure.Services.HttpClients;
+using Microsoft.Extensions.DependencyInjection;
+using rna.Core.Infrastructure.Services.HttpClients;
 using rna.Core.Identity.Infrastructure.Pageables;
 using rna.Core.Base.Infrastructure;
 using rna.Exceptions.Extensions;
@@ -125,6 +126,32 @@ namespace rna.Authentication.api.Controllers.Authorizations
             await Identity.UpdateAsync(doc).ConfigureAwait(false);
             return Ok();
         }
+
+        // Documents from the API ---------------------------------------------------------------------------------
+        // Each API reports the documents it protects when it starts (rna package); these compare them with the app's.
+
+        private rna.Authorization.Application.Management.Roles.DocumentSyncService Sync
+            => HttpContext.RequestServices.GetRequiredService<rna.Authorization.Application.Management.Roles.DocumentSyncService>();
+
+        /// <summary>The app's documents next to what its API reports.</summary>
+        [HttpGet("api-sync")]
+        [AllowAnyDocumentCategory]
+        public IActionResult GetApiSync([FromQuery] int appId) => Ok(Sync.Get(appId));
+
+        /// <summary>Links the app to the API that serves it (empty name unlinks).</summary>
+        [HttpPut("api-sync/link")]
+        [AllowAnyDocumentCategory]
+        public IActionResult PutApiLink([FromBody] rna.Authorization.Application.Management.Roles.LinkAppApiModel model)
+        {
+            Sync.Link(model);
+            return NoContent();
+        }
+
+        /// <summary>Registers chosen documents the API reports (each with the "Any" category).</summary>
+        [HttpPost("api-sync/add")]
+        [AllowAnyDocumentCategory]
+        public IActionResult PostApiDocuments([FromBody] rna.Authorization.Application.Management.Roles.AddApiDocumentsModel model)
+            => Ok(new { Added = Sync.Add(model) });
     }
 
 }

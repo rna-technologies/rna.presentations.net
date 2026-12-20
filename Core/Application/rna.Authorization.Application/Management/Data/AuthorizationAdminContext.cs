@@ -19,6 +19,9 @@ public class AuthorizationAdminContext(DbContextOptions<AuthorizationAdminContex
     public DbSet<ScopeClaimTerm> ScopeClaimTerms { get; set; } = null!;
     public DbSet<UserAccountStatus> UserAccountStatuses { get; set; } = null!;
     public DbSet<GrantPolicy> GrantPolicies { get; set; } = null!;
+    public DbSet<ApiDocumentReport> ApiDocumentReports { get; set; } = null!;
+    public DbSet<ApiDocument> ApiDocuments { get; set; } = null!;
+    public DbSet<AppApi> AppApis { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -65,6 +68,30 @@ public class AuthorizationAdminContext(DbContextOptions<AuthorizationAdminContex
             b.HasIndex(e => e.UserId).IsUnique().HasFilter("[UserId] IS NOT NULL").HasDatabaseName("UX_GrantPolicies_UserId");
         });
 
+        // The document catalog: written by each API when it starts (rna package), read by the Authorization app.
+        builder.Entity<ApiDocumentReport>(b =>
+        {
+            b.ToTable("ApiDocumentReports").HasKey(e => e.ApiName);
+            b.Property(e => e.ApiName).HasMaxLength(200);
+            b.Property(e => e.Apps).HasMaxLength(1000);
+            b.Property(e => e.PackageVersion).HasMaxLength(50);
+            b.Property(e => e.Host).HasMaxLength(200);
+        });
+        builder.Entity<ApiDocument>(b =>
+        {
+            b.ToTable("ApiDocuments").HasKey(e => e.Id);
+            b.Property(e => e.ApiName).HasMaxLength(200);
+            b.Property(e => e.DocumentName).HasMaxLength(450);
+            b.Property(e => e.Operations).HasMaxLength(10);
+            b.HasIndex(e => new { e.ApiName, e.DocumentName }).IsUnique().HasDatabaseName("UX_ApiDocuments_ApiName_DocumentName");
+        });
+        builder.Entity<AppApi>(b =>
+        {
+            b.ToTable("AppApis").HasKey(e => e.AppId);
+            b.Property(e => e.AppId).ValueGeneratedNever();
+            b.Property(e => e.ApiName).HasMaxLength(200);
+            b.Property(e => e.LinkedByUserId).HasMaxLength(450);
+        });
 
         // Every time here is stored in UTC; read back as UTC so it is sent with its zone and shown in local time.
         var utc = new ValueConverter<DateTime, DateTime>(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));

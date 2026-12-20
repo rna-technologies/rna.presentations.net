@@ -159,5 +159,12 @@ public static class ManagementTables
             admin.ThrowException("The admin rights table has not been created. Run AuthorizationManagement.sql again on the identity database (it only adds what is missing).");
     }
 
+    /// <summary>The document catalog tables (AuthorizationAdmin migration DocumentCatalog, or the script).</summary>
+    public static void EnsureDocumentCatalog(Data.AuthorizationAdminContext admin)
+    {
+        if (!Read(() => { _ = admin.ApiDocumentReports.Any(); _ = admin.ApiDocuments.Any(); _ = admin.AppApis.Any(); return true; }, false))
+            admin.ThrowException("The document catalog tables have not been created. Apply the AuthorizationAdminContext migrations or run AuthorizationManagement.sql again.");
+    }
+
     public const string Missing = "The authorization management tables have not been created. Run AuthorizationManagement.sql on the identity database.";
 }

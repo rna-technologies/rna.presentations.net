@@ -45,3 +45,38 @@ public class GrantPolicy
     public DateTime UpdatedAt { get; set; }
     public string? UpdatedByUserId { get; set; }
 }
+
+/// <summary>
+/// An API's last report of its documents (written by the rna package's DocumentCatalogReporter when the API starts).
+/// </summary>
+public class ApiDocumentReport
+{
+    public string ApiName { get; set; } = "";
+    /// <summary>Apps the API says it serves ("RnaDocumentCatalog:Apps"), comma separated; a hint only.</summary>
+    public string? Apps { get; set; }
+    public DateTime ReportedAt { get; set; }
+    public string? PackageVersion { get; set; }
+    public string? Host { get; set; }
+}
+
+/// <summary>A document an API protects. Current when LastReportedAt is the API's ReportedAt.</summary>
+public class ApiDocument
+{
+    public int Id { get; set; }
+    public string ApiName { get; set; } = "";
+    public string DocumentName { get; set; } = "";
+    /// <summary>"CRUD" letters of what its actions offer.</summary>
+    public string? Operations { get; set; }
+    public bool AllowsAnyCategory { get; set; }
+    public DateTime FirstReportedAt { get; set; }
+    public DateTime LastReportedAt { get; set; }
+}
+
+/// <summary>Which API serves an app's documents (chosen on the app's page).</summary>
+public class AppApi
+{
+    public int AppId { get; set; }
+    public string ApiName { get; set; } = "";
+    public DateTime LinkedAt { get; set; }
+    public string? LinkedByUserId { get; set; }
+}
