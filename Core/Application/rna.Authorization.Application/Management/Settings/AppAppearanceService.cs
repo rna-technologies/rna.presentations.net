@@ -49,8 +49,8 @@ public sealed class AppAppearanceService(AdminScope scope, AuthorizationAdminCon
     public const string InAppDocument = "AppTheme";
 
     private static readonly string[] Modes = ["light", "dark", "system"];
-    private static readonly string[] Accents = ["auto", "royal", "ocean", "teal", "emerald", "violet", "rose", "amber", "graphite"];
-    private static readonly string[] Backgrounds = ["aurora", "mesh", "grid", "dots", "plain"];
+    private static readonly string[] Accents = ["auto", "royal", "ocean", "teal", "emerald", "violet", "rose", "amber", "graphite", "sky", "forest", "lime", "plum", "magenta", "crimson", "coral", "cocoa"];
+    private static readonly string[] Backgrounds = ["aurora", "mesh", "grid", "dots", "plain", "spotlight", "sunrise", "horizon", "diagonal", "blueprint"];
     private static readonly string[] CornerOptions = ["sharp", "soft", "rounded"];
     private static readonly string[] Densities = ["comfortable", "compact"];
     private static readonly string[] Motions = ["full", "reduced"];
