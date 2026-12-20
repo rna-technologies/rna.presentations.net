@@ -293,13 +293,8 @@ public sealed class ProfileService(
         {
             if (kind == "email")
             {
-                var email = services.GetService<IEmailService>() ?? throw new InvalidOperationException("Email is not set up on this server");
-                email.Send(new EmailMessageMini
-                {
-                    ToAddress = value,
-                    Subject = "Confirm your email address",
-                    Content = $"Your code to confirm this email address for {appName} is {code}. It expires in {CodeLifetime.TotalMinutes:0} minutes. If you did not ask for it, you can ignore this email.",
-                });
+                await services.GetRequiredService<Accounts.Mailer>().SendAsync(value, "Confirm your email address",
+                    $"Your code to confirm this email address for {appName} is {code}. It expires in {CodeLifetime.TotalMinutes:0} minutes. If you did not ask for it, you can ignore this email.").ConfigureAwait(false);
             }
             else
             {

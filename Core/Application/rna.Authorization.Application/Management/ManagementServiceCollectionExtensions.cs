@@ -62,6 +62,7 @@ public static class ManagementServiceCollectionExtensions
         services.AddHttpContextAccessor();
         services.AddScoped<RequiredPasswordChange>();
         services.AddScoped<PasswordResetNotifier>();
+        services.AddScoped<Mailer>();
         services.AddScoped<ActivityService>();
         services.AddScoped<RoleAdminService>();
         services.AddScoped<OverviewService>();

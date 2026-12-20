@@ -49,13 +49,8 @@ public sealed class PasswordResetNotifier(UserManager<User> users, Authorization
             {
                 try
                 {
-                    var sender = services.GetService<IEmailService>() ?? throw new InvalidOperationException("email is not set up on the server");
-                    sender.Send(new EmailMessageMini
-                    {
-                        ToAddress = user.Email!,
-                        Subject = "Your password was reset",
-                        Content = $"Hello {name},\n\nAn administrator reset the password of your account.\n\nUser name: {user.UserName}\nNew password: {newPassword}\n\n{then.Trim()}\nIf you did not expect this, contact your administrator.",
-                    });
+                    await services.GetRequiredService<Mailer>().SendAsync(user.Email!, "Your password was reset",
+                        $"Hello {name},\n\nAn administrator reset the password of your account.\n\nUser name: {user.UserName}\nNew password: {newPassword}\n\n{then.Trim()}\nIf you did not expect this, contact your administrator.").ConfigureAwait(false);
                     outcome.EmailSentTo = user.Email;
                 }
                 catch (Exception ex)
