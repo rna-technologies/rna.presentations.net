@@ -33,6 +33,8 @@ public class ProfileModel
     /// <summary>A web address, or a path under the API's app route (ProfileAction/photo/…).</summary>
     public string? PhotoUrl { get; set; }
     public DateTime? PasswordChangedAt { get; set; }
+    /// <summary>When the person last signed out of all devices.</summary>
+    public DateTime? SignedOutEverywhereAt { get; set; }
     public bool PasswordChangeRequired { get; set; }
     public string? AppName { get; set; }
     /// <summary>The sections the signed-in app shows, in page order.</summary>
@@ -125,6 +127,8 @@ public sealed class ProfileService(
     IHttpContextAccessor http)
 {
     public const string PhotoRoute = "ProfileAction/photo/";
+    /// <summary>Same as SessionRevocation.ClaimType in the rna package (0.10.113): keep the two in step.</summary>
+    public const string SessionsRevokedClaim = "rna:sessions-revoked-at";
     private const int MaxPhotoBytes = 512 * 1024;
     private static readonly TimeSpan CodeLifetime = TimeSpan.FromMinutes(10);
     private const int MaxCodeAttempts = 5;
@@ -156,6 +160,7 @@ public sealed class ProfileService(
             ZipCode = user.ZipCode ?? "",
             PhotoUrl = string.IsNullOrWhiteSpace(user.PictureUrl) ? null : user.PictureUrl,
             PasswordChangedAt = PasswordChangedAt(user.Id),
+            SignedOutEverywhereAt = await SignedOutEverywhereAtAsync(user).ConfigureAwait(false),
             PasswordChangeRequired = user.NextLoginChangePassword,
             AppName = appName,
             Sections = settings.Visible(appId),
@@ -315,6 +320,18 @@ public sealed class ProfileService(
         return new ContactCodeSentModel { Kind = kind, SentTo = Mask(kind, raw), ExpiresInSeconds = (int)CodeLifetime.TotalSeconds };
     }
 
+    /// <summary>A code sent for this kind of contact that can still be entered ("I have a code"); null when there is none.</summary>
+    public async Task<ContactCodeSentModel?> PendingContactAsync(string? kind)
+    {
+        Require(ProfileSettingsService.Contact);
+        var user = await MeAsync().ConfigureAwait(false);
+        var k = Kind(kind);
+        if (Read(Cache(), CacheKey(user.Id, k)) is not { } pending) return null;
+        var left = CodeLifetime - (DateTime.UtcNow - pending.SentAt);
+        if (left <= TimeSpan.Zero) return null;
+        return new ContactCodeSentModel { Kind = k, SentTo = Mask(k, pending.SendTo), ExpiresInSeconds = (int)left.TotalSeconds };
+    }
+
     public async Task<ProfileModel> ConfirmContactAsync(ContactCodeConfirmModel model)
     {
         Require(ProfileSettingsService.Contact);
@@ -386,6 +403,38 @@ public sealed class ProfileService(
         if (http.HttpContext is { } context)
             await SignInAudit.RecordAsync(admin, context, SignInAudit.PasswordChanged, true, user.Id, user.UserName, null, null, started,
                 await GetAppNameAsync().ConfigureAwait(false), "ChangeOwnPassword").ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Signs the person out everywhere, here too: the APIs refuse every token issued before now (from rna package
+    /// 0.10.113, within half a minute). Kept as an identity user claim so every API can read it.
+    /// </summary>
+    public async Task SignOutEverywhereAsync()
+    {
+        Require(ProfileSettingsService.Security);
+        var started = DateTime.UtcNow;
+        var user = await MeAsync().ConfigureAwait(false);
+        var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString();
+
+        var old = (await users.GetClaimsAsync(user).ConfigureAwait(false)).Where(c => c.Type == SessionsRevokedClaim).ToList();
+        if (old.Count > 0)
+        {
+            var removed = await users.RemoveClaimsAsync(user, old).ConfigureAwait(false);
+            if (!removed.Succeeded) this.ThrowException(string.Join(" ", removed.Errors.Select(e => e.Description)));
+        }
+        var added = await users.AddClaimAsync(user, new System.Security.Claims.Claim(SessionsRevokedClaim, now)).ConfigureAwait(false);
+        if (!added.Succeeded) this.ThrowException(string.Join(" ", added.Errors.Select(e => e.Description)));
+        await users.UpdateSecurityStampAsync(user).ConfigureAwait(false);
+
+        if (http.HttpContext is { } context)
+            await SignInAudit.RecordAsync(admin, context, SignInAudit.SignedOutEverywhere, true, user.Id, user.UserName, null, null, started,
+                await GetAppNameAsync().ConfigureAwait(false), "SignOutEverywhere").ConfigureAwait(false);
+    }
+
+    private async Task<DateTime?> SignedOutEverywhereAtAsync(User user)
+    {
+        var value = (await users.GetClaimsAsync(user).ConfigureAwait(false)).FirstOrDefault(c => c.Type == SessionsRevokedClaim)?.Value;
+        return long.TryParse(value, out var seconds) ? DateTimeOffset.FromUnixTimeSeconds(seconds).UtcDateTime : null;
     }
 
     // Access and activity ------------------------------------------------------------------------------------

@@ -40,6 +40,11 @@ public class ProfileActionController : RnaBaseController
     [HttpPost("contact/code")]
     public async Task<IActionResult> PostContactCode([FromBody] ContactCodeRequestModel model) => Ok(await Profile.SendContactCodeAsync(model).ConfigureAwait(false));
 
+    /// <summary>The code already sent, if it can still be entered ("I have a code"); 204 when there is none.</summary>
+    [HttpGet("contact/pending")]
+    public async Task<IActionResult> GetContactPending([FromQuery] string kind)
+        => await Profile.PendingContactAsync(kind).ConfigureAwait(false) is { } sent ? Ok(sent) : NoContent();
+
     [HttpPost("contact/confirm")]
     public async Task<IActionResult> PostContactConfirm([FromBody] ContactCodeConfirmModel model) => Ok(await Profile.ConfirmContactAsync(model).ConfigureAwait(false));
 
@@ -48,6 +53,14 @@ public class ProfileActionController : RnaBaseController
     {
         await Profile.ChangePasswordAsync(model.CurrentPassword, model.NewPassword).ConfigureAwait(false);
         return Ok(await Profile.GetAsync().ConfigureAwait(false));
+    }
+
+    /// <summary>Signs the person out of every device, this one included: they sign in again.</summary>
+    [HttpPost("sign-out-everywhere")]
+    public async Task<IActionResult> PostSignOutEverywhere()
+    {
+        await Profile.SignOutEverywhereAsync().ConfigureAwait(false);
+        return NoContent();
     }
 
     [HttpGet("access")]

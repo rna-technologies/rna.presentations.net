@@ -13,6 +13,8 @@ public static class SignInAudit
     public const string LockedOut = "Locked out";
     public const string Blocked = "Sign-in blocked";
     public const string PasswordChanged = "Changed own password";
+    /// <summary>My profile → Security: every token issued before now is refused by the APIs (rna package 0.10.113 and later).</summary>
+    public const string SignedOutEverywhere = "Signed out of all devices";
     /// <summary>Right password, but an administrator asked for a new one first: no token was given.</summary>
     public const string PasswordRequired = "New password required";
     /// <summary>Chose the new password an administrator asked for, from a sign-in page.</summary>
