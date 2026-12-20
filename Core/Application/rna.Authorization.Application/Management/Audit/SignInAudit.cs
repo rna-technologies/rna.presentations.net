@@ -16,6 +16,8 @@ public static class SignInAudit
     /// <summary>An administrator reset the password (User/reset-password); the method says how it was sent.</summary>
     public const string PasswordReset = "Password reset by an administrator";
     /// <summary>My profile → Security: every token issued before now is refused by the APIs (rna package 0.10.113 and later).</summary>
+    public const string PasswordResetByCode = "Reset own password with a code";
+    public const string SignedUp = "Created an account";
     public const string SignedOutEverywhere = "Signed out of all devices";
     /// <summary>Right password, but an administrator asked for a new one first: no token was given.</summary>
     public const string PasswordRequired = "New password required";

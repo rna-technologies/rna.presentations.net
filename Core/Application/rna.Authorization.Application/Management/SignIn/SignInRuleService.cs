@@ -85,6 +85,15 @@ public class UserSignInModel
     public bool MicrosoftReady { get; set; }
 }
 
+/// <summary>A person with a sign-in rule of their own: it wins over the rule of every app.</summary>
+public class PersonSignInRuleModel
+{
+    public string UserId { get; set; } = "";
+    public string? UserName { get; set; }
+    public string? FullName { get; set; }
+    public SignInRuleModel Rule { get; set; } = SignInRuleModel.Default();
+}
+
 public class SaveSignInRuleModel
 {
     public List<string> FirstSteps { get; set; } = [];
@@ -167,6 +176,22 @@ public sealed class SignInRuleService(IIdentityService identity, AuthorizationAd
             AppName = a.Name,
             Rule = rows.TryGetValue(AppKey(a.Id), out var row) ? ToModel(row) : SignInRuleModel.Default(),
         }).ToList();
+    }
+
+    /// <summary>The people with a rule of their own (Settings warns that it wins over the app rules).</summary>
+    public List<PersonSignInRuleModel> People()
+    {
+        _ = Scope.Apps();
+        var rows = ManagementTables.Read(() => admin.SignInRules.AsNoTracking().Where(r => r.Key.StartsWith("user:")).ToList(), []);
+        if (rows.Count == 0) return [];
+        var ids = rows.Select(r => r.Key["user:".Length..]).ToList();
+        var people = identity.Set<User>().AsNoTracking().Where(u => ids.Contains(u.Id) && !u.IsDeleted)
+            .Select(u => new { u.Id, u.UserName, u.FullName }).ToList().ToDictionary(u => u.Id);
+        return rows.Where(r => people.ContainsKey(r.Key["user:".Length..])).Select(r =>
+        {
+            var p = people[r.Key["user:".Length..]];
+            return new PersonSignInRuleModel { UserId = p.Id, UserName = p.UserName, FullName = p.FullName, Rule = ToModel(r) };
+        }).OrderBy(p => p.FullName ?? p.UserName).ToList();
     }
 
     public AppSignInRuleModel SaveApp(int appId, SaveSignInRuleModel model)

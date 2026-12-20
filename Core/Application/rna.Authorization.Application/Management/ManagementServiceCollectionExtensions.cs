@@ -71,6 +71,7 @@ public static class ManagementServiceCollectionExtensions
         services.AddScoped<SignIn.PasskeyService>();
         services.AddScoped<SignIn.MicrosoftSignInService>();
         services.AddScoped<SignIn.SignInCompletion>();
+        services.AddScoped<SignIn.SelfServiceService>();
         services.AddHttpClient();
         services.AddDataProtection();
         services.AddScoped<ActivityService>();

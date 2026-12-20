@@ -43,6 +43,10 @@ public class AppAppearanceController : RnaBaseController
     [HttpGet("sign-in")]
     public IActionResult GetSignIn() => Ok(Rules.Apps());
 
+    /// <summary>People whose own sign-in rule wins over the app rules.</summary>
+    [HttpGet("sign-in/people")]
+    public IActionResult GetSignInPeople() => Ok(Rules.People());
+
     [HttpPut("sign-in")]
     public IActionResult PutSignIn([FromQuery] int appId, [FromBody] SaveSignInRuleModel model) => Ok(Rules.SaveApp(appId, model));
 

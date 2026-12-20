@@ -153,6 +153,7 @@ public class AuthorizationAdminContext(DbContextOptions<AuthorizationAdminContex
             b.Property(e => e.MicrosoftTenant).HasMaxLength(255);
             b.Property(e => e.MicrosoftClientId).HasMaxLength(100);
             b.Property(e => e.MicrosoftClientSecret).HasMaxLength(2000);
+            b.Property(e => e.SignUpApps).HasMaxLength(1000);
             b.Property(e => e.UpdatedByUserId).HasMaxLength(450);
         });
 

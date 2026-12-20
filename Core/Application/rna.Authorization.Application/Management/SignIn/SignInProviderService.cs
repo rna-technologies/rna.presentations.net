@@ -21,6 +21,10 @@ public class SignInProvidersModel
     /// <summary>The address to register in Entra as the redirect URI (web platform).</summary>
     public string? MicrosoftRedirectUri { get; set; }
     public bool MicrosoftReady { get; set; }
+    /// <summary>"Forgot password?" on the sign-in pages.</summary>
+    public bool PasswordResetEnabled { get; set; } = true;
+    /// <summary>Lower-case names of the apps offering "Create an account" (authentication: the Workplace Suite page).</summary>
+    public List<string> SignUpApps { get; set; } = [];
     public DateTime? UpdatedAt { get; set; }
 }
 
@@ -29,6 +33,8 @@ public class SignInOptionsModel
 {
     public bool Passkeys { get; set; }
     public bool Microsoft { get; set; }
+    public bool PasswordReset { get; set; }
+    public bool SignUp { get; set; }
 }
 
 /// <summary>
@@ -52,6 +58,8 @@ public sealed class SignInProviderService(AuthorizationAdminContext admin, IHttp
             MicrosoftClientId = row.MicrosoftClientId,
             MicrosoftHasSecret = Secret(row) is not null,
             MicrosoftMatchByEmail = row.MicrosoftMatchByEmail,
+            PasswordResetEnabled = row.PasswordResetEnabled,
+            SignUpApps = Names(row.SignUpApps),
             UpdatedAt = row.UpdatedAt,
         };
         model.MicrosoftReady = model.MicrosoftEnabled && !string.IsNullOrWhiteSpace(model.MicrosoftTenant)
@@ -60,11 +68,19 @@ public sealed class SignInProviderService(AuthorizationAdminContext admin, IHttp
         return model;
     }
 
-    public SignInOptionsModel Options()
+    /// <summary>What the sign-in page of <paramref name="appName"/> offers.</summary>
+    public SignInOptionsModel Options(string? appName = null)
     {
         var m = Get();
-        return new SignInOptionsModel { Passkeys = m.PasskeysEnabled, Microsoft = m.MicrosoftReady };
+        return new SignInOptionsModel { Passkeys = m.PasskeysEnabled, Microsoft = m.MicrosoftReady, PasswordReset = m.PasswordResetEnabled, SignUp = SignUpOn(appName) };
     }
+
+    /// <summary>"Forgot password?" is on (also before anything is saved).</summary>
+    public bool PasswordResetOn() => Row() is not { PasswordResetEnabled: false };
+
+    /// <summary>The app's sign-in page offers "Create an account".</summary>
+    public bool SignUpOn(string? appName) =>
+        !string.IsNullOrWhiteSpace(appName) && Row() is { } row && Names(row.SignUpApps).Contains(appName.Trim().ToLowerInvariant());
 
     public SignInProvidersModel Save(SignInProvidersModel model)
     {
@@ -109,6 +125,9 @@ public sealed class SignInProviderService(AuthorizationAdminContext admin, IHttp
         if (!string.IsNullOrWhiteSpace(model.MicrosoftClientSecret)) row.MicrosoftClientSecret = Protector.Protect(model.MicrosoftClientSecret.Trim());
         if (model.MicrosoftEnabled && string.IsNullOrEmpty(row.MicrosoftClientSecret)) this.ThrowException("Enter the client secret of the app registration");
         row.MicrosoftMatchByEmail = model.MicrosoftMatchByEmail;
+        row.PasswordResetEnabled = model.PasswordResetEnabled;
+        var apps = (model.SignUpApps ?? []).Select(a => a?.Trim().ToLowerInvariant() ?? "").Where(a => a != "" && !a.Contains(',')).Distinct().ToList();
+        row.SignUpApps = apps.Count == 0 ? null : string.Join(',', apps);
         row.UpdatedAt = DateTime.UtcNow;
         row.UpdatedByUserId = scope.UserId;
         admin.SaveChanges();
@@ -172,6 +191,9 @@ public sealed class SignInProviderService(AuthorizationAdminContext admin, IHttp
     }
 
     private SignInProviderSettings? Row() => ManagementTables.Read(() => admin.SignInProviderSettings.AsNoTracking().FirstOrDefault(r => r.Id == 1), null);
+
+    private static List<string> Names(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? [] : value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
 
     private static List<string> Origins(SignInProviderSettings row) =>
         string.IsNullOrWhiteSpace(row.AppOrigins) ? [] : row.AppOrigins.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();

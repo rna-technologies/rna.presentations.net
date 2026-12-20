@@ -184,6 +184,10 @@ public class SignInProviderSettings
     public string? MicrosoftClientSecret { get; set; }
     /// <summary>A Microsoft account not linked yet is linked to the person with the same email address or user name.</summary>
     public bool MicrosoftMatchByEmail { get; set; } = true;
+    /// <summary>"Forgot password?" on the sign-in pages: a code by email or SMS, then a new password. On by default.</summary>
+    public bool PasswordResetEnabled { get; set; } = true;
+    /// <summary>Comma-separated lower-case names of the apps whose sign-in page offers "Create an account" (authentication: the Workplace Suite page).</summary>
+    public string? SignUpApps { get; set; }
     public DateTime UpdatedAt { get; set; }
     public string? UpdatedByUserId { get; set; }
 }

@@ -20,7 +20,8 @@
     SignInRules          How people sign in: per app (app:{id}) or per person (user:{id}); no row: password or code, no second step.
     DirectorySettings    The Active Directory (LDAP) connection for signing in with a Windows password.
     UserPasskeys         Passkeys people added on My profile (WebAuthn public keys; no secrets).
-    SignInProviderSettings  Passkeys and sign-in with Microsoft Entra ID (the client secret is encrypted by the API).
+    SignInProviderSettings  Passkeys and sign-in with Microsoft Entra ID (the client secret is encrypted by the API),
+                         "Forgot password?" and which apps offer "Create an account".
     GrantPolicies        Admin rights: what holders of an Authorization-app role may give to other people (RoleId),
                          or that narrowed for one person (UserId). Rules is JSON.
 
@@ -271,6 +272,13 @@ BEGIN
     CREATE UNIQUE INDEX [IX_UserPasskeys_CredentialId] ON [dbo].[UserPasskeys] ([CredentialId]);
     CREATE INDEX [IX_UserPasskeys_UserId] ON [dbo].[UserPasskeys] ([UserId]);
 END;
+GO
+
+-- "Forgot password?" (on by default) and the apps offering "Create an account"; same as migration SignInSelfService.
+IF COL_LENGTH(N'dbo.SignInProviderSettings', N'PasswordResetEnabled') IS NULL
+    ALTER TABLE [dbo].[SignInProviderSettings] ADD [PasswordResetEnabled] bit NOT NULL CONSTRAINT [DF_SignInProviderSettings_PasswordResetEnabled] DEFAULT CAST(1 AS bit);
+IF COL_LENGTH(N'dbo.SignInProviderSettings', N'SignUpApps') IS NULL
+    ALTER TABLE [dbo].[SignInProviderSettings] ADD [SignUpApps] nvarchar(1000) NULL;
 GO
 
 /*

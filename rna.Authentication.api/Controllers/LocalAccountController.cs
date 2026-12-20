@@ -151,7 +151,38 @@ namespace rna.Authentication.api.Controllers
         /// <summary>The extra sign-in buttons the sign-in page shows: passkey, Microsoft.</summary>
         [HttpGet]
         [AllowAnonymousUser]
-        public IActionResult SignInOptions() => Ok(HttpContext.RequestServices.GetRequiredService<SignInProviderService>().Options());
+        public IActionResult SignInOptions([FromQuery] string signInApp = null)
+            => Ok(HttpContext.RequestServices.GetRequiredService<SignInProviderService>().Options(signInApp ?? AppName()));
+
+        /// <summary>"Forgot password?": sends a code to the person's email or phone. Answers the same for an unknown account.</summary>
+        [HttpPost]
+        [AllowAnonymousUser]
+        public async Task<IActionResult> PasswordResetStart([FromBody] PasswordResetStartModel model)
+        {
+            model.AppName ??= AppName();
+            return Ok(await HttpContext.RequestServices.GetRequiredService<SelfServiceService>().StartResetAsync(model).ConfigureAwait(false));
+        }
+
+        /// <summary>"Forgot password?": the code and the new password. Answers the user name to sign in with.</summary>
+        [HttpPost]
+        [AllowAnonymousUser]
+        public async Task<IActionResult> PasswordResetFinish([FromBody] PasswordResetFinishModel model)
+            => Ok(new { user = await HttpContext.RequestServices.GetRequiredService<SelfServiceService>().FinishResetAsync(model).ConfigureAwait(false) });
+
+        /// <summary>"Create an account" (when the app allows it): checks the details and sends a code to confirm the email or phone.</summary>
+        [HttpPost]
+        [AllowAnonymousUser]
+        public async Task<IActionResult> SignUpStart([FromBody] SignUpStartModel model)
+        {
+            model.AppName ??= AppName();
+            return Ok(await HttpContext.RequestServices.GetRequiredService<SelfServiceService>().StartSignUpAsync(model).ConfigureAwait(false));
+        }
+
+        /// <summary>"Create an account": the code. Creates the account (no access yet) and answers the user name to sign in with.</summary>
+        [HttpPost]
+        [AllowAnonymousUser]
+        public async Task<IActionResult> SignUpFinish([FromBody] SignUpFinishModel model)
+            => Ok(new { user = await HttpContext.RequestServices.GetRequiredService<SelfServiceService>().FinishSignUpAsync(model).ConfigureAwait(false) });
 
         /// <summary>Signing in with a passkey instead of a password: the options for navigator.credentials.get.</summary>
         [HttpPost]

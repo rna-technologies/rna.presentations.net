@@ -16,7 +16,7 @@ partial class AuthorizationAdminContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220210042_AppThemeButtons";
+    public override string LastMigrationId => "20261220215435_SignInSelfService";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -348,6 +348,13 @@ partial class AuthorizationAdminContextModelSnapshot : ModelSnapshot
 
                 b.Property<bool>("PasskeysEnabled")
                     .HasColumnType("bit");
+
+                b.Property<bool>("PasswordResetEnabled")
+                    .HasColumnType("bit");
+
+                b.Property<string>("SignUpApps")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
 
                 b.Property<DateTime>("UpdatedAt")
                     .HasColumnType("datetime2");
