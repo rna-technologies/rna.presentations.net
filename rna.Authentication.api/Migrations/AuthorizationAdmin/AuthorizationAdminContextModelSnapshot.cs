@@ -16,7 +16,7 @@ partial class AuthorizationAdminContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220013758_AppAppearance";
+    public override string LastMigrationId => "20261220111619_AppProfileSettings";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -169,6 +169,28 @@ partial class AuthorizationAdminContextModelSnapshot : ModelSnapshot
                 b.HasKey("AppId");
 
                 b.ToTable("AppAppearances");
+            });
+
+        modelBuilder.Entity("rna.Authorization.Application.Management.Data.AppProfileSettings", b =>
+            {
+                b.Property<int>("AppId")
+                    .HasColumnType("int");
+
+                b.Property<string>("HiddenSections")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("UpdatedByUserId")
+                    .HasMaxLength(450)
+                    .HasColumnType("nvarchar(450)");
+
+                b.HasKey("AppId");
+
+                b.ToTable("AppProfileSettings");
             });
 
         modelBuilder.Entity("rna.Authorization.Application.Management.Data.GrantPolicy", b =>

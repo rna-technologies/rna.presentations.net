@@ -31,19 +31,10 @@ public class AccountActionController : RnaBaseController
     [HttpPut("change-password")]
     public async Task<IActionResult> PutChangePassword([FromBody] ChangeOwnPasswordModel model)
     {
-        if (string.IsNullOrWhiteSpace(model.NewPassword)) this.ThrowException("Enter a new password");
-        if (model.NewPassword == model.CurrentPassword) this.ThrowException("Choose a password different from the current one");
-        var user = await Users.FindByIdAsync(LoggedUserId).ConfigureAwait(false);
-        if (user is null) return NotFound();
-
-        var result = await Users.ChangePasswordAsync(user, model.CurrentPassword, model.NewPassword).ConfigureAwait(false);
-        if (!result.Succeeded) this.ThrowException(string.Join(" ", result.Errors.Select(e => e.Description)));
-
-        if (user.NextLoginChangePassword)
-        {
-            user.NextLoginChangePassword = false;
-            await Users.UpdateAsync(user).ConfigureAwait(false);
-        }
+        // The same change as My profile → Security, which also records it in the activity log. Not subject to the
+        // app's profile sections: a password an administrator asked for must always be changeable.
+        await HttpContext.RequestServices.GetRequiredService<rna.Authorization.Application.Management.Profile.ProfileService>()
+            .ChangePasswordAsync(model.CurrentPassword, model.NewPassword, checkSection: false).ConfigureAwait(false);
         return NoContent();
     }
 }

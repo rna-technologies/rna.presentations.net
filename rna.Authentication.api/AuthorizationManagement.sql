@@ -15,6 +15,7 @@
     AppApis              Which API serves which app.
     AppAppearances       Each app's look (theme and branding) from Authorization -> Settings, and whether the app
                          may change it from its own Settings (AppTheme document).
+    AppProfileSettings   Which sections of My profile each app shows (Authorization -> Settings); no row: all.
     GrantPolicies        Admin rights: what holders of an Authorization-app role may give to other people (RoleId),
                          or that narrowed for one person (UserId). Rules is JSON.
 
@@ -168,6 +169,20 @@ BEGIN
         [UpdatedAt]       datetime2      NOT NULL,
         [UpdatedByUserId] nvarchar(450)  NULL,
         CONSTRAINT [PK_AppAppearances] PRIMARY KEY ([AppId])
+    );
+END;
+GO
+
+-- Which sections of My profile each app shows (Authorization -> Settings); same as migration AppProfileSettings.
+IF OBJECT_ID(N'[dbo].[AppProfileSettings]', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[AppProfileSettings]
+    (
+        [AppId]           int            NOT NULL,
+        [HiddenSections]  nvarchar(200)  NOT NULL,
+        [UpdatedAt]       datetime2      NOT NULL,
+        [UpdatedByUserId] nvarchar(450)  NULL,
+        CONSTRAINT [PK_AppProfileSettings] PRIMARY KEY ([AppId])
     );
 END;
 GO

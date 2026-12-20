@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using rna.Authorization.Application.Management.Profile;
 using rna.Authorization.Application.Management.Settings;
 
 namespace rna.Authentication.api.Controllers.Management;
@@ -19,6 +20,14 @@ public class AppAppearanceController : RnaBaseController
 
     [HttpPut]
     public IActionResult Put([FromBody] SaveAppAppearanceModel model) => Ok(Appearance.Save(model));
+
+    /// <summary>Which sections of My profile each app the administrator manages shows.</summary>
+    [HttpGet("profile")]
+    public IActionResult GetProfile() => Ok(HttpContext.RequestServices.GetRequiredService<ProfileSettingsService>().List());
+
+    [HttpPut("profile")]
+    public IActionResult PutProfile([FromBody] SaveAppProfileSettingsModel model)
+        => Ok(HttpContext.RequestServices.GetRequiredService<ProfileSettingsService>().Save(model));
 
     /// <summary>Back to the default look.</summary>
     [HttpDelete]

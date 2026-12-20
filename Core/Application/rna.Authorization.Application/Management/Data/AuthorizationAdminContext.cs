@@ -23,6 +23,7 @@ public class AuthorizationAdminContext(DbContextOptions<AuthorizationAdminContex
     public DbSet<ApiDocument> ApiDocuments { get; set; } = null!;
     public DbSet<AppApi> AppApis { get; set; } = null!;
     public DbSet<AppAppearance> AppAppearances { get; set; } = null!;
+    public DbSet<AppProfileSettings> AppProfileSettings { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -107,6 +108,14 @@ public class AuthorizationAdminContext(DbContextOptions<AuthorizationAdminContex
             b.Property(e => e.DisplayName).HasMaxLength(100);
             b.Property(e => e.Tagline).HasMaxLength(200);
             b.Property(e => e.LogoUrl).HasMaxLength(1000);
+            b.Property(e => e.UpdatedByUserId).HasMaxLength(450);
+        });
+
+        builder.Entity<AppProfileSettings>(b =>
+        {
+            b.ToTable("AppProfileSettings").HasKey(e => e.AppId);
+            b.Property(e => e.AppId).ValueGeneratedNever();
+            b.Property(e => e.HiddenSections).HasMaxLength(200);
             b.Property(e => e.UpdatedByUserId).HasMaxLength(450);
         });
 

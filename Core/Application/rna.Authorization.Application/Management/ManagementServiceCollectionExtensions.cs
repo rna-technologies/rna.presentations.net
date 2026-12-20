@@ -55,6 +55,8 @@ public static class ManagementServiceCollectionExtensions
         services.AddScoped<Access.OwnPermissionsService>();
         services.AddScoped<Roles.DocumentSyncService>();
         services.AddScoped<Settings.AppAppearanceService>();
+        services.AddScoped<Profile.ProfileService>();
+        services.AddScoped<Profile.ProfileSettingsService>();
         services.AddScoped<AccessService>();
         services.AddScoped<AccountService>();
         services.AddHttpContextAccessor();

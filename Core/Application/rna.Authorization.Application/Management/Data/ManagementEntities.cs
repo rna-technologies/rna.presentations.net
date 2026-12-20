@@ -94,6 +94,18 @@ public class AppAppearance
     public string? UpdatedByUserId { get; set; }
 }
 
+/// <summary>
+/// Which sections of My profile an app shows (Authorization → Settings). No row: every section.
+/// </summary>
+public class AppProfileSettings
+{
+    public int AppId { get; set; }
+    /// <summary>Comma-separated keys of the sections the app hides: details, photo, contact, security, access, activity.</summary>
+    public string HiddenSections { get; set; } = "";
+    public DateTime UpdatedAt { get; set; }
+    public string? UpdatedByUserId { get; set; }
+}
+
 /// <summary>Which API serves an app's documents (chosen on the app's page).</summary>
 public class AppApi
 {

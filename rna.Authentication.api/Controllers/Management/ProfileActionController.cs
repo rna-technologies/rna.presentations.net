@@ -1,0 +1,58 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.DependencyInjection;
+using rna.Authorization.Application.Management.Profile;
+
+namespace rna.Authentication.api.Controllers.Management;
+
+/// <summary>
+/// My profile ({appName}/ProfileAction): the signed-in person's own account, from any app. An action document (the
+/// name ends in "Action"), so any signed-in user may call it without a document permission: it only ever touches their
+/// own account. The sections the signed-in app hides (Authorization → Settings) are refused.
+/// </summary>
+[ApiController]
+public class ProfileActionController : RnaBaseController
+{
+    private ProfileService Profile => HttpContext.RequestServices.GetRequiredService<ProfileService>();
+
+    [HttpGet]
+    public async Task<IActionResult> Get() => Ok(await Profile.GetAsync().ConfigureAwait(false));
+
+    [HttpPut("details")]
+    public async Task<IActionResult> PutDetails([FromBody] SaveProfileDetailsModel model) => Ok(await Profile.SaveDetailsAsync(model).ConfigureAwait(false));
+
+    [HttpPut("photo")]
+    [RequestSizeLimit(1_048_576)]
+    public async Task<IActionResult> PutPhoto([FromBody] SaveProfilePhotoModel model) => Ok(await Profile.SavePhotoAsync(model).ConfigureAwait(false));
+
+    [HttpDelete("photo")]
+    public async Task<IActionResult> DeletePhoto() => Ok(await Profile.RemovePhotoAsync().ConfigureAwait(false));
+
+    /// <summary>The picture itself. Anonymous because an img tag sends no token; the address holds the user id.</summary>
+    [HttpGet("photo/{userId}")]
+    [AllowAnonymous]
+    public IActionResult GetPhoto(string userId)
+    {
+        if (Profile.PhotoFile(userId) is not { } file) return NotFound();
+        Response.Headers.CacheControl = "public, max-age=604800";
+        return PhysicalFile(file.Path, file.ContentType);
+    }
+
+    [HttpPost("contact/code")]
+    public async Task<IActionResult> PostContactCode([FromBody] ContactCodeRequestModel model) => Ok(await Profile.SendContactCodeAsync(model).ConfigureAwait(false));
+
+    [HttpPost("contact/confirm")]
+    public async Task<IActionResult> PostContactConfirm([FromBody] ContactCodeConfirmModel model) => Ok(await Profile.ConfirmContactAsync(model).ConfigureAwait(false));
+
+    [HttpPut("password")]
+    public async Task<IActionResult> PutPassword([FromBody] ChangeProfilePasswordModel model)
+    {
+        await Profile.ChangePasswordAsync(model.CurrentPassword, model.NewPassword).ConfigureAwait(false);
+        return Ok(await Profile.GetAsync().ConfigureAwait(false));
+    }
+
+    [HttpGet("access")]
+    public IActionResult GetAccess() => Ok(Profile.Access());
+
+    [HttpGet("activity")]
+    public IActionResult GetActivity([FromQuery] int? days) => Ok(Profile.Activity(days));
+}
