@@ -26,6 +26,8 @@ public class AuthorizationAdminContext(DbContextOptions<AuthorizationAdminContex
     public DbSet<AppProfileSettings> AppProfileSettings { get; set; } = null!;
     public DbSet<SignInRule> SignInRules { get; set; } = null!;
     public DbSet<DirectorySettings> DirectorySettings { get; set; } = null!;
+    public DbSet<UserPasskey> UserPasskeys { get; set; } = null!;
+    public DbSet<SignInProviderSettings> SignInProviderSettings { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -128,6 +130,29 @@ public class AuthorizationAdminContext(DbContextOptions<AuthorizationAdminContex
             b.Property(e => e.FirstSteps).HasMaxLength(100);
             b.Property(e => e.SecondSteps).HasMaxLength(100);
             b.Property(e => e.SecondStep).HasMaxLength(20);
+            b.Property(e => e.UpdatedByUserId).HasMaxLength(450);
+        });
+
+        builder.Entity<UserPasskey>(b =>
+        {
+            b.ToTable("UserPasskeys").HasKey(e => e.Id);
+            b.Property(e => e.UserId).HasMaxLength(450);
+            b.Property(e => e.CredentialId).HasMaxLength(900);
+            b.Property(e => e.Transports).HasMaxLength(100);
+            b.Property(e => e.Name).HasMaxLength(100);
+            b.HasIndex(e => e.CredentialId).IsUnique();
+            b.HasIndex(e => e.UserId);
+        });
+
+        builder.Entity<SignInProviderSettings>(b =>
+        {
+            b.ToTable("SignInProviderSettings").HasKey(e => e.Id);
+            b.Property(e => e.Id).ValueGeneratedNever();
+            b.Property(e => e.PasskeyDomain).HasMaxLength(255);
+            b.Property(e => e.AppOrigins).HasMaxLength(2000);
+            b.Property(e => e.MicrosoftTenant).HasMaxLength(255);
+            b.Property(e => e.MicrosoftClientId).HasMaxLength(100);
+            b.Property(e => e.MicrosoftClientSecret).HasMaxLength(2000);
             b.Property(e => e.UpdatedByUserId).HasMaxLength(450);
         });
 

@@ -20,7 +20,7 @@ public class SecondStepChallenge
     public string Error { get; set; } = "";
     public string Code { get; set; } = TwoStepService.ChallengeCode;
     public string Challenge { get; set; } = "";
-    /// <summary>The ways the person can do it now: authenticator, email, sms (in that order).</summary>
+    /// <summary>The ways the person can do it now: authenticator, passkey, email, sms (in that order).</summary>
     public List<string> Methods { get; set; } = [];
     /// <summary>No way is set up yet, but an authenticator app may be set up now (SecondStepSetup).</summary>
     public bool Setup { get; set; }
@@ -37,6 +37,8 @@ public class SecondStepRequest
     /// <summary>authenticator, recovery, email, sms (or "setup" once a new authenticator is confirmed).</summary>
     public string Method { get; set; } = "";
     public string? Code { get; set; }
+    /// <summary>Method passkey: the browser's answer to navigator.credentials.get, as JSON.</summary>
+    public string? Credential { get; set; }
 }
 
 public class AuthenticatorSetup
@@ -57,6 +59,13 @@ public class TwoStepStatus
     public SignInRuleModel Rule { get; set; } = SignInRuleModel.Default();
     public bool HasEmail { get; set; }
     public bool HasPhone { get; set; }
+    /// <summary>Passkeys are turned on (Authorization → Settings), so they can add one.</summary>
+    public bool PasskeysEnabled { get; set; }
+    public List<PasskeyModel> Passkeys { get; set; } = [];
+    /// <summary>Sign-in with Microsoft is set up.</summary>
+    public bool MicrosoftEnabled { get; set; }
+    /// <summary>Their account is linked to a Microsoft account.</summary>
+    public bool MicrosoftLinked { get; set; }
 }
 
 /// <summary>
@@ -96,6 +105,8 @@ public sealed class TwoStepService(
         public int Attempts { get; set; }
         /// <summary>A new authenticator was confirmed during sign-in: the token may be given.</summary>
         public bool SetupDone { get; set; }
+        /// <summary>The passkey ceremony started for this sign-in (PasskeyService).</summary>
+        public string? PasskeyAssertion { get; set; }
     }
 
     // ---- Sign-in ----
@@ -106,12 +117,15 @@ public sealed class TwoStepService(
     /// </summary>
     public async Task<(SecondStepChallenge? Challenge, string? Refusal)> ChallengeAsync(User user, SignInRuleModel rule, TokenResult token, string? appName, string? credential, string firstStep)
     {
-        if (rule.SecondStep == SignInSteps.None) return (null, null);
+        // A passkey first step already needed the device's PIN or fingerprint: it counts as both steps.
+        if (rule.SecondStep == SignInSteps.None || firstStep == SignInSteps.Passkey) return (null, null);
         var enrolled = await HasAuthenticatorAsync(user).ConfigureAwait(false);
-        if (rule.SecondStep == SignInSteps.Optional && !enrolled) return (null, null);
+        var passkeys = rule.SecondSteps.Contains(SignInSteps.Passkey) && services.GetRequiredService<PasskeyService>().Count(user.Id) > 0;
+        if (rule.SecondStep == SignInSteps.Optional && !enrolled && !passkeys) return (null, null);
 
         var methods = new List<string>();
         if (rule.SecondSteps.Contains(SignInSteps.Authenticator) && enrolled) methods.Add(SignInSteps.Authenticator);
+        if (passkeys) methods.Add(SignInSteps.Passkey);
         if (rule.SecondSteps.Contains(SignInSteps.Email) && !string.IsNullOrWhiteSpace(user.Email)) methods.Add(SignInSteps.Email);
         if (rule.SecondSteps.Contains(SignInSteps.Sms) && PasswordResetNotifier.Recipient(user) is not null) methods.Add(SignInSteps.Sms);
         var setup = methods.Count == 0 && rule.SecondSteps.Contains(SignInSteps.Authenticator);
@@ -182,6 +196,16 @@ public sealed class TwoStepService(
         return new { sentTo, method };
     }
 
+    /// <summary>Second step with a passkey: the options for navigator.credentials.get (the person's passkeys only).</summary>
+    public async Task<string> PasskeyOptionsAsync(SecondStepRequest request)
+    {
+        var (pending, user) = await OpenAsync(request.Challenge).ConfigureAwait(false);
+        if (!pending.Methods.Contains(SignInSteps.Passkey)) this.ThrowException("A passkey cannot be used here");
+        var (id, options) = services.GetRequiredService<PasskeyService>().BeginAssertion(user.Id);
+        pending.PasskeyAssertion = id;
+        return options;
+    }
+
     /// <summary>During sign-in, when no second step is set up yet: a new authenticator key and its QR code.</summary>
     public async Task<AuthenticatorSetup> SetupAsync(SecondStepRequest request)
     {
@@ -224,6 +248,18 @@ public sealed class TwoStepService(
             case "recovery" when pending.Methods.Contains(SignInSteps.Authenticator) && !pending.Setup:
                 ok = code.Length > 0 && (await users.RedeemTwoFactorRecoveryCodeAsync(user, (request.Code ?? "").Trim()).ConfigureAwait(false)).Succeeded;
                 break;
+            case SignInSteps.Passkey when pending.Methods.Contains(SignInSteps.Passkey):
+                try
+                {
+                    await services.GetRequiredService<PasskeyService>().FinishAssertionAsync(pending.PasskeyAssertion, request.Credential, pending.UserId).ConfigureAwait(false);
+                    ok = true;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    await FailAsync(request.Challenge, pending, user).ConfigureAwait(false);
+                    throw;
+                }
+                break;
             case SignInSteps.Email or SignInSteps.Sms when pending.Methods.Contains(method):
                 if (pending.CodeMethod != method || pending.CodeHash is null) this.ThrowException("Ask for a code first");
                 ok = CryptographicOperations.FixedTimeEquals(Encoding.ASCII.GetBytes(pending.CodeHash!), Encoding.ASCII.GetBytes(Hash(pending.UserId, code)));
@@ -256,6 +292,10 @@ public sealed class TwoStepService(
         Rule = rule,
         HasEmail = !string.IsNullOrWhiteSpace(user.Email),
         HasPhone = PasswordResetNotifier.Recipient(user) is not null,
+        PasskeysEnabled = services.GetRequiredService<SignInProviderService>().PasskeysOn(),
+        Passkeys = services.GetRequiredService<PasskeyService>().List(user.Id),
+        MicrosoftEnabled = services.GetRequiredService<SignInProviderService>().Microsoft() is not null,
+        MicrosoftLinked = await services.GetRequiredService<MicrosoftSignInService>().LinkAsync(user).ConfigureAwait(false) is not null,
     };
 
     /// <summary>Starts setting up an authenticator app (My profile). Refused while one is set up: remove it first.</summary>
@@ -367,6 +407,8 @@ public sealed class TwoStepService(
         SignInSteps.Authenticator => "Authenticator app",
         SignInSteps.Email => "Code by email",
         SignInSteps.Sms => "Code by SMS",
+        SignInSteps.Passkey => "Passkey",
+        SignInSteps.Microsoft => "Microsoft account",
         "recovery" => "Recovery code",
         _ => step,
     };

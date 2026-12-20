@@ -497,6 +497,49 @@ public sealed class ProfileService(
         return await TwoStep.StatusAsync(user, rule).ConfigureAwait(false);
     }
 
+    /// <summary>Options for adding a passkey (navigator.credentials.create), as JSON.</summary>
+    public async Task<string> StartPasskeyAsync()
+    {
+        Require(ProfileSettingsService.Security);
+        return services.GetRequiredService<SignIn.PasskeyService>().BeginRegistration(await MeAsync().ConfigureAwait(false));
+    }
+
+    public async Task<SignIn.TwoStepStatus> AddPasskeyAsync(string? name, string? credential)
+    {
+        Require(ProfileSettingsService.Security);
+        var user = await MeAsync().ConfigureAwait(false);
+        var added = await services.GetRequiredService<SignIn.PasskeyService>().FinishRegistrationAsync(user, name, credential).ConfigureAwait(false);
+        await AuditAsync(user, "Added a passkey", DateTime.UtcNow).ConfigureAwait(false);
+        return await TwoStepAsync().ConfigureAwait(false);
+    }
+
+    public async Task<SignIn.TwoStepStatus> RenamePasskeyAsync(int id, string? name)
+    {
+        Require(ProfileSettingsService.Security);
+        var user = await MeAsync().ConfigureAwait(false);
+        services.GetRequiredService<SignIn.PasskeyService>().Rename(user.Id, id, name);
+        return await TwoStepAsync().ConfigureAwait(false);
+    }
+
+    public async Task<SignIn.TwoStepStatus> RemovePasskeyAsync(int id)
+    {
+        Require(ProfileSettingsService.Security);
+        var user = await MeAsync().ConfigureAwait(false);
+        services.GetRequiredService<SignIn.PasskeyService>().Remove(user.Id, id);
+        await AuditAsync(user, "Removed a passkey", DateTime.UtcNow).ConfigureAwait(false);
+        return await TwoStepAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>Unlinks their Microsoft account from signing in here.</summary>
+    public async Task<SignIn.TwoStepStatus> UnlinkMicrosoftAsync()
+    {
+        Require(ProfileSettingsService.Security);
+        var user = await MeAsync().ConfigureAwait(false);
+        await services.GetRequiredService<SignIn.MicrosoftSignInService>().UnlinkAsync(user).ConfigureAwait(false);
+        await AuditAsync(user, "Unlinked the Microsoft account", DateTime.UtcNow).ConfigureAwait(false);
+        return await TwoStepAsync().ConfigureAwait(false);
+    }
+
     public async Task<SignIn.AuthenticatorSetup> StartAuthenticatorAsync()
     {
         Require(ProfileSettingsService.Security);

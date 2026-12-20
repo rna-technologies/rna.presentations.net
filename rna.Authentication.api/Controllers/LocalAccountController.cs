@@ -142,6 +142,81 @@ namespace rna.Authentication.api.Controllers
         public async Task<IActionResult> SecondStepVerify([FromBody] SecondStepRequest model)
             => Ok(await HttpContext.RequestServices.GetRequiredService<TwoStepService>().VerifyAsync(model).ConfigureAwait(false));
 
+        /// <summary>Second step with a passkey: the options for navigator.credentials.get (JSON).</summary>
+        [HttpPost]
+        [AllowAnonymousUser]
+        public async Task<IActionResult> SecondStepPasskeyOptions([FromBody] SecondStepRequest model)
+            => Content(await HttpContext.RequestServices.GetRequiredService<TwoStepService>().PasskeyOptionsAsync(model).ConfigureAwait(false), "application/json");
+
+        /// <summary>The extra sign-in buttons the sign-in page shows: passkey, Microsoft.</summary>
+        [HttpGet]
+        [AllowAnonymousUser]
+        public IActionResult SignInOptions() => Ok(HttpContext.RequestServices.GetRequiredService<SignInProviderService>().Options());
+
+        /// <summary>Signing in with a passkey instead of a password: the options for navigator.credentials.get.</summary>
+        [HttpPost]
+        [AllowAnonymousUser]
+        public IActionResult PasskeyOptions()
+        {
+            var (id, options) = HttpContext.RequestServices.GetRequiredService<PasskeyService>().BeginAssertion();
+            return Content($"{{\"id\":\"{id}\",\"options\":{options}}}", "application/json");
+        }
+
+        /// <summary>The browser's answer: the token (a passkey counts as both steps).</summary>
+        [HttpPost]
+        [AllowAnonymousUser]
+        public async Task<IActionResult> PasskeySignIn([FromBody] PasskeySignInModel model)
+        {
+            var services = HttpContext.RequestServices;
+            var user = await services.GetRequiredService<PasskeyService>().FinishAssertionAsync(model?.Id, model?.Credential).ConfigureAwait(false);
+            return await services.GetRequiredService<SignInCompletion>()
+                .CompleteAsync(user, SignInSteps.Passkey, model?.AppName ?? AppName(), model?.ValidateAppAccess ?? false, user.UserName).ConfigureAwait(false);
+        }
+
+        /// <summary>"Sign in with Microsoft": goes to Microsoft, which comes back to MicrosoftCallback.</summary>
+        [HttpGet]
+        [AllowAnonymousUser]
+        public IActionResult MicrosoftStart([FromQuery] string returnUrl, [FromQuery] string signInApp = null, [FromQuery] bool validateAppAccess = false)
+            => Redirect(HttpContext.RequestServices.GetRequiredService<MicrosoftSignInService>().Start(signInApp ?? AppName(), returnUrl, validateAppAccess));
+
+        /// <summary>The redirect URI registered in Microsoft Entra: back to the sign-in page with a one-time handoff.</summary>
+        [HttpGet]
+        [AllowAnonymousUser]
+        public async Task<IActionResult> MicrosoftCallback([FromQuery] string code = null, [FromQuery] string state = null, [FromQuery] string error = null, [FromQuery(Name = "error_description")] string errorDescription = null)
+        {
+            var back = await HttpContext.RequestServices.GetRequiredService<MicrosoftSignInService>().CallbackAsync(code, state, error, errorDescription).ConfigureAwait(false);
+            if (back is null) return Content("This sign-in has expired. Close this page and sign in again.", "text/plain");
+            return Redirect(back);
+        }
+
+        /// <summary>The handoff from MicrosoftCallback: the token, or the second step.</summary>
+        [HttpPost]
+        [AllowAnonymousUser]
+        public async Task<IActionResult> MicrosoftSignIn([FromBody] MicrosoftSignInModel model)
+        {
+            var services = HttpContext.RequestServices;
+            var handoff = services.GetRequiredService<MicrosoftSignInService>().Redeem(model?.Handoff);
+            var user = await services.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<User>>().FindByIdAsync(handoff.UserId).ConfigureAwait(false);
+            if (user is null || user.IsDeleted) return BadRequest(new { error = "The account no longer exists." });
+            return await services.GetRequiredService<SignInCompletion>()
+                .CompleteAsync(user, SignInSteps.Microsoft, handoff.AppName, handoff.ForApp, handoff.Account).ConfigureAwait(false);
+        }
+
+        public class PasskeySignInModel
+        {
+            public string Id { get; set; }
+            public string Credential { get; set; }
+            public string AppName { get; set; }
+            public bool? ValidateAppAccess { get; set; }
+        }
+
+        public class MicrosoftSignInModel
+        {
+            public string Handoff { get; set; }
+        }
+
+        private string AppName() => RouteData.Values["appName"]?.ToString();
+
         [HttpPost]
         [AllowAnonymousUser]
         [SignInGuard]

@@ -265,6 +265,17 @@ namespace rna.Authentication.api.Controllers.Authorizations
         public async Task<IActionResult> PostRemoveAuthenticator([FromQuery] string userId)
             => Ok(await SignInRules.RemoveAuthenticatorAsync(userId).ConfigureAwait(false));
 
+        /// <summary>Lost or stolen device: removes all their passkeys.</summary>
+        [HttpPost("remove-passkeys")]
+        [AllowAnyDocumentCategory]
+        public async Task<IActionResult> PostRemovePasskeys([FromQuery] string userId)
+            => Ok(await SignInRules.RemovePasskeysAsync(userId).ConfigureAwait(false));
+
+        [HttpPost("unlink-microsoft")]
+        [AllowAnyDocumentCategory]
+        public async Task<IActionResult> PostUnlinkMicrosoft([FromQuery] string userId)
+            => Ok(await SignInRules.UnlinkMicrosoftAsync(userId).ConfigureAwait(false));
+
         public class DirectoryAccountModel
         {
             public string? Account { get; set; }

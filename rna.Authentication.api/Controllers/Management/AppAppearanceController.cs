@@ -56,6 +56,14 @@ public class AppAppearanceController : RnaBaseController
     [HttpPost("directory/test")]
     public IActionResult PostDirectoryTest([FromBody] DirectoryTestModel model) => Ok(Directory.Test(model));
 
+    /// <summary>Passkeys and sign-in with Microsoft (power users).</summary>
+    [HttpGet("sign-in-providers")]
+    public IActionResult GetSignInProviders() => Ok(Providers.Get());
+
+    [HttpPut("sign-in-providers")]
+    public IActionResult PutSignInProviders([FromBody] SignInProvidersModel model) => Ok(Providers.Save(model));
+
+    private SignInProviderService Providers => HttpContext.RequestServices.GetRequiredService<SignInProviderService>();
     private SignInRuleService Rules => HttpContext.RequestServices.GetRequiredService<SignInRuleService>();
     private DirectoryService Directory => HttpContext.RequestServices.GetRequiredService<DirectoryService>();
 

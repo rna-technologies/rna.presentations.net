@@ -16,7 +16,7 @@ partial class AuthorizationAdminContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220184754_SignInRules";
+    public override string LastMigrationId => "20261220195422_SignInProviders";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -309,6 +309,52 @@ partial class AuthorizationAdminContextModelSnapshot : ModelSnapshot
                 b.ToTable("ScopeClaimTerms");
             });
 
+        modelBuilder.Entity("rna.Authorization.Application.Management.Data.SignInProviderSettings", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("int");
+
+                b.Property<string>("AppOrigins")
+                    .HasMaxLength(2000)
+                    .HasColumnType("nvarchar(2000)");
+
+                b.Property<string>("MicrosoftClientId")
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<string>("MicrosoftClientSecret")
+                    .HasMaxLength(2000)
+                    .HasColumnType("nvarchar(2000)");
+
+                b.Property<bool>("MicrosoftEnabled")
+                    .HasColumnType("bit");
+
+                b.Property<bool>("MicrosoftMatchByEmail")
+                    .HasColumnType("bit");
+
+                b.Property<string>("MicrosoftTenant")
+                    .HasMaxLength(255)
+                    .HasColumnType("nvarchar(255)");
+
+                b.Property<string>("PasskeyDomain")
+                    .HasMaxLength(255)
+                    .HasColumnType("nvarchar(255)");
+
+                b.Property<bool>("PasskeysEnabled")
+                    .HasColumnType("bit");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("UpdatedByUserId")
+                    .HasMaxLength(450)
+                    .HasColumnType("nvarchar(450)");
+
+                b.HasKey("Id");
+
+                b.ToTable("SignInProviderSettings");
+            });
+
         modelBuilder.Entity("rna.Authorization.Application.Management.Data.SignInRule", b =>
             {
                 b.Property<string>("Key")
@@ -374,6 +420,62 @@ partial class AuthorizationAdminContextModelSnapshot : ModelSnapshot
                 b.HasKey("UserId");
 
                 b.ToTable("UserAccountStatuses");
+            });
+
+        modelBuilder.Entity("rna.Authorization.Application.Management.Data.UserPasskey", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<Guid>("AaGuid")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<byte[]>("CredentialId")
+                    .IsRequired()
+                    .HasMaxLength(900)
+                    .HasColumnType("varbinary(900)");
+
+                b.Property<bool>("IsBackedUp")
+                    .HasColumnType("bit");
+
+                b.Property<DateTime?>("LastUsedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<byte[]>("PublicKey")
+                    .IsRequired()
+                    .HasColumnType("varbinary(max)");
+
+                b.Property<long>("SignCount")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("Transports")
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasMaxLength(450)
+                    .HasColumnType("nvarchar(450)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CredentialId")
+                    .IsUnique();
+
+                b.HasIndex("UserId");
+
+                b.ToTable("UserPasskeys");
             });
 
         modelBuilder.Entity("rna.Core.Base.Infrastructure.AuditEntries.AuditEntry", b =>

@@ -8,7 +8,9 @@
 
   <ItemGroup>
     <!-- Same rna package and version as the Inventory API (accounting.net). -->
+    <PackageReference Include="Fido2" Version="4.3.3" />
     <PackageReference Include="MailKit" Version="5.1.1" />
+    <PackageReference Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" Version="8.16.0" />
     <PackageReference Include="QRCoder" Version="1.10.0" />
     <PackageReference Include="rna.Core.Infrastructure" Version="0.10.114" />
     <!-- The rna package brings the EF Core 10 SQL Server provider; EF Core 11 (from EF Design 11) needs the 11 provider, as in the Inventory. -->

@@ -18,6 +18,8 @@
     AppProfileSettings   Which sections of My profile each app shows (Authorization -> Settings); no row: all.
     SignInRules          How people sign in: per app (app:{id}) or per person (user:{id}); no row: password or code, no second step.
     DirectorySettings    The Active Directory (LDAP) connection for signing in with a Windows password.
+    UserPasskeys         Passkeys people added on My profile (WebAuthn public keys; no secrets).
+    SignInProviderSettings  Passkeys and sign-in with Microsoft Entra ID (the client secret is encrypted by the API).
     GrantPolicies        Admin rights: what holders of an Authorization-app role may give to other people (RoleId),
                          or that narrowed for one person (UserId). Rules is JSON.
 
@@ -220,6 +222,46 @@ BEGIN
         [UpdatedByUserId] nvarchar(450)  NULL,
         CONSTRAINT [PK_DirectorySettings] PRIMARY KEY ([Id])
     );
+END;
+GO
+
+-- Passkeys and sign-in with Microsoft: same as migration SignInProviders.
+IF OBJECT_ID(N'[dbo].[SignInProviderSettings]', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[SignInProviderSettings] (
+        [Id] int NOT NULL,
+        [PasskeysEnabled] bit NOT NULL,
+        [PasskeyDomain] nvarchar(255) NULL,
+        [AppOrigins] nvarchar(2000) NULL,
+        [MicrosoftEnabled] bit NOT NULL,
+        [MicrosoftTenant] nvarchar(255) NULL,
+        [MicrosoftClientId] nvarchar(100) NULL,
+        [MicrosoftClientSecret] nvarchar(2000) NULL,
+        [MicrosoftMatchByEmail] bit NOT NULL,
+        [UpdatedAt] datetime2 NOT NULL,
+        [UpdatedByUserId] nvarchar(450) NULL,
+        CONSTRAINT [PK_SignInProviderSettings] PRIMARY KEY ([Id])
+    );
+END;
+
+IF OBJECT_ID(N'[dbo].[UserPasskeys]', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[UserPasskeys] (
+        [Id] int NOT NULL IDENTITY(1, 1),
+        [UserId] nvarchar(450) NOT NULL,
+        [CredentialId] varbinary(900) NOT NULL,
+        [PublicKey] varbinary(max) NOT NULL,
+        [SignCount] bigint NOT NULL,
+        [AaGuid] uniqueidentifier NOT NULL,
+        [Transports] nvarchar(100) NULL,
+        [Name] nvarchar(100) NOT NULL,
+        [IsBackedUp] bit NOT NULL,
+        [CreatedAt] datetime2 NOT NULL,
+        [LastUsedAt] datetime2 NULL,
+        CONSTRAINT [PK_UserPasskeys] PRIMARY KEY ([Id])
+    );
+    CREATE UNIQUE INDEX [IX_UserPasskeys_CredentialId] ON [dbo].[UserPasskeys] ([CredentialId]);
+    CREATE INDEX [IX_UserPasskeys_UserId] ON [dbo].[UserPasskeys] ([UserId]);
 END;
 GO
 

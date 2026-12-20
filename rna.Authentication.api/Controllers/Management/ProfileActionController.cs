@@ -80,6 +80,29 @@ public class ProfileActionController : RnaBaseController
     public async Task<IActionResult> PostRecoveryCodes([FromBody] TwoStepCodeModel model)
         => Ok(new { recoveryCodes = await Profile.NewRecoveryCodesAsync(model?.Password).ConfigureAwait(false) });
 
+    /// <summary>Options for adding a passkey (navigator.credentials.create).</summary>
+    [HttpPost("passkeys/options")]
+    public async Task<IActionResult> PostPasskeyOptions() => Content(await Profile.StartPasskeyAsync().ConfigureAwait(false), "application/json");
+
+    /// <summary>The browser's answer to create(): keeps the passkey.</summary>
+    [HttpPost("passkeys")]
+    public async Task<IActionResult> PostPasskey([FromBody] PasskeyModel model) => Ok(await Profile.AddPasskeyAsync(model?.Name, model?.Credential).ConfigureAwait(false));
+
+    [HttpPut("passkeys/{id:int}")]
+    public async Task<IActionResult> PutPasskey(int id, [FromBody] PasskeyModel model) => Ok(await Profile.RenamePasskeyAsync(id, model?.Name).ConfigureAwait(false));
+
+    [HttpDelete("passkeys/{id:int}")]
+    public async Task<IActionResult> DeletePasskey(int id) => Ok(await Profile.RemovePasskeyAsync(id).ConfigureAwait(false));
+
+    [HttpPost("microsoft/unlink")]
+    public async Task<IActionResult> PostMicrosoftUnlink() => Ok(await Profile.UnlinkMicrosoftAsync().ConfigureAwait(false));
+
+    public class PasskeyModel
+    {
+        public string? Name { get; set; }
+        public string? Credential { get; set; }
+    }
+
     public class TwoStepCodeModel
     {
         public string? Code { get; set; }

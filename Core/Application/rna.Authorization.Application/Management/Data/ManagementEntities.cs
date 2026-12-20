@@ -141,6 +141,46 @@ public class DirectorySettings
     public string? UpdatedByUserId { get; set; }
 }
 
+/// <summary>A passkey (WebAuthn credential: Windows Hello, Touch ID, a phone, a security key) a person added on My profile.</summary>
+public class UserPasskey
+{
+    public int Id { get; set; }
+    public string UserId { get; set; } = "";
+    public byte[] CredentialId { get; set; } = [];
+    public byte[] PublicKey { get; set; } = [];
+    public long SignCount { get; set; }
+    public Guid AaGuid { get; set; }
+    /// <summary>Comma-separated: usb, nfc, ble, internal, hybrid.</summary>
+    public string? Transports { get; set; }
+    /// <summary>The person's name for it, e.g. "Work laptop".</summary>
+    public string Name { get; set; } = "";
+    /// <summary>Synced by the platform (iCloud Keychain, Google Password Manager …).</summary>
+    public bool IsBackedUp { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime? LastUsedAt { get; set; }
+}
+
+/// <summary>Passkeys and Microsoft Entra ID sign-in (Authorization → Settings). One row (Id 1).</summary>
+public class SignInProviderSettings
+{
+    public int Id { get; set; } = 1;
+    public bool PasskeysEnabled { get; set; }
+    /// <summary>The passkey domain (WebAuthn RP ID), e.g. company.com for apps on its sub-domains. Empty: each app's own host.</summary>
+    public string? PasskeyDomain { get; set; }
+    /// <summary>Comma-separated addresses of the apps (https://gazette.company.com …): passkeys and Microsoft sign-in only answer these.</summary>
+    public string? AppOrigins { get; set; }
+    public bool MicrosoftEnabled { get; set; }
+    /// <summary>The Entra tenant: its id (GUID) or a verified domain.</summary>
+    public string? MicrosoftTenant { get; set; }
+    public string? MicrosoftClientId { get; set; }
+    /// <summary>The client secret, encrypted with ASP.NET Data Protection.</summary>
+    public string? MicrosoftClientSecret { get; set; }
+    /// <summary>A Microsoft account not linked yet is linked to the person with the same email address or user name.</summary>
+    public bool MicrosoftMatchByEmail { get; set; } = true;
+    public DateTime UpdatedAt { get; set; }
+    public string? UpdatedByUserId { get; set; }
+}
+
 /// <summary>Which API serves an app's documents (chosen on the app's page).</summary>
 public class AppApi
 {

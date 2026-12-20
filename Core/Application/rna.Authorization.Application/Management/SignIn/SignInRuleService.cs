@@ -13,6 +13,11 @@ public static class SignInSteps
     public const string Directory = "directory";
     /// <summary>A one-time code sent by email or SMS instead of a password (LocalAccount/UserCodeSignIn).</summary>
     public const string Code = "code";
+    /// <summary>A passkey (Windows Hello, Touch ID, a phone, a security key). As a first step it needs the device's PIN or
+    /// fingerprint, so it is both steps: no second step follows it.</summary>
+    public const string Passkey = "passkey";
+    /// <summary>Their Microsoft work account (Microsoft Entra ID); Microsoft applies its own MFA rules.</summary>
+    public const string Microsoft = "microsoft";
 
     // Second step
     /// <summary>A code from an authenticator app (Microsoft Authenticator, Google Authenticator, Authy …: TOTP).</summary>
@@ -20,8 +25,8 @@ public static class SignInSteps
     public const string Email = "email";
     public const string Sms = "sms";
 
-    public static readonly string[] First = [Password, Directory, Code];
-    public static readonly string[] Second = [Authenticator, Email, Sms];
+    public static readonly string[] First = [Password, Directory, Code, Passkey, Microsoft];
+    public static readonly string[] Second = [Authenticator, Passkey, Email, Sms];
 
     // When the second step is asked
     public const string None = "none";
@@ -72,6 +77,12 @@ public class UserSignInModel
     public bool DirectoryReady { get; set; }
     public bool Authenticator { get; set; }
     public int RecoveryCodesLeft { get; set; }
+    public int Passkeys { get; set; }
+    /// <summary>"tenant:object" of the linked Microsoft account; null when not linked.</summary>
+    public string? MicrosoftAccount { get; set; }
+    /// <summary>Passkeys / Microsoft sign-in can be chosen in a rule (Settings → Passkeys and Microsoft).</summary>
+    public bool PasskeysReady { get; set; }
+    public bool MicrosoftReady { get; set; }
 }
 
 public class SaveSignInRuleModel
@@ -201,7 +212,30 @@ public sealed class SignInRuleService(IIdentityService identity, AuthorizationAd
             DirectoryReady = services.GetRequiredService<DirectoryService>().IsReady(),
             Authenticator = await two.HasAuthenticatorAsync(user).ConfigureAwait(false),
             RecoveryCodesLeft = await users.CountRecoveryCodesAsync(user).ConfigureAwait(false),
+            Passkeys = services.GetRequiredService<PasskeyService>().Count(id),
+            MicrosoftAccount = await services.GetRequiredService<MicrosoftSignInService>().LinkAsync(user).ConfigureAwait(false),
+            PasskeysReady = services.GetRequiredService<SignInProviderService>().PasskeysOn(),
+            MicrosoftReady = services.GetRequiredService<SignInProviderService>().Microsoft() is not null,
         };
+    }
+
+    /// <summary>Lost or stolen device: removes all their passkeys.</summary>
+    public async Task<UserSignInModel> RemovePasskeysAsync(string userId)
+    {
+        var id = Scope.EnsureCanManageAccount(userId).Id;
+        services.GetRequiredService<PasskeyService>().Remove(id);
+        return await UserAsync(id).ConfigureAwait(false);
+    }
+
+    /// <summary>Unlinks their Microsoft account (it links again by email at the next Microsoft sign-in, when allowed).</summary>
+    public async Task<UserSignInModel> UnlinkMicrosoftAsync(string userId)
+    {
+        var id = Scope.EnsureCanManageAccount(userId).Id;
+        var users = services.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<User>>();
+        var user = await users.FindByIdAsync(id).ConfigureAwait(false);
+        if (user is null) this.ThrowException("The user could not be found");
+        await services.GetRequiredService<MicrosoftSignInService>().UnlinkAsync(user!).ConfigureAwait(false);
+        return await UserAsync(id).ConfigureAwait(false);
     }
 
     public async Task<UserSignInModel> SetDirectoryAccountAsync(string userId, string? account)
@@ -246,10 +280,15 @@ public sealed class SignInRuleService(IIdentityService identity, AuthorizationAd
         if (!SignInSteps.Modes.Contains(mode)) this.ThrowException($"Unknown second-step setting: {mode}");
         if (first.Count == 0) this.ThrowException("Allow at least one way to sign in");
         if (mode != SignInSteps.None && second.Count == 0) this.ThrowException("Choose at least one way to do the second step, or turn the second step off");
-        if (mode == SignInSteps.Optional && !second.Contains(SignInSteps.Authenticator))
-            this.ThrowException("An optional second step is for people who set up an authenticator app: allow the authenticator app, or make the second step required");
+        if (mode == SignInSteps.Optional && !second.Contains(SignInSteps.Authenticator) && !second.Contains(SignInSteps.Passkey))
+            this.ThrowException("An optional second step is for people who set up an authenticator app or a passkey: allow one of them, or make the second step required");
         if (first.Contains(SignInSteps.Directory) && !services.GetRequiredService<DirectoryService>().IsReady())
             this.ThrowException("Set up the Active Directory connection first (Settings → Active Directory)");
+        var providers = services.GetRequiredService<SignInProviderService>().Get();
+        if ((first.Contains(SignInSteps.Passkey) || (mode != SignInSteps.None && second.Contains(SignInSteps.Passkey))) && !providers.PasskeysEnabled)
+            this.ThrowException("Turn passkeys on first (Settings → Passkeys and Microsoft)");
+        if (first.Contains(SignInSteps.Microsoft) && !providers.MicrosoftReady)
+            this.ThrowException("Set up Microsoft Entra ID first (Settings → Passkeys and Microsoft)");
 
         if (!ManagementTables.Read(() => { _ = admin.SignInRules.Any(); return true; }, false))
             admin.ThrowException("The sign-in rules table has not been created. Apply the AuthorizationAdminContext migrations or run AuthorizationManagement.sql again.");
