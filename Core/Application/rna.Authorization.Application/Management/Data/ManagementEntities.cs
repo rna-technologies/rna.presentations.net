@@ -72,6 +72,28 @@ public class ApiDocument
     public DateTime LastReportedAt { get; set; }
 }
 
+/// <summary>
+/// An app's look (Authorization → Settings): the theme everyone in the app sees, and its branding.
+/// Null values keep the default. Only light/dark stays a personal choice in the apps.
+/// </summary>
+public class AppAppearance
+{
+    public int AppId { get; set; }
+    public string? Mode { get; set; }
+    public string? Accent { get; set; }
+    public string? Background { get; set; }
+    public string? Corners { get; set; }
+    public string? Density { get; set; }
+    public string? Motion { get; set; }
+    public string? DisplayName { get; set; }
+    public string? Tagline { get; set; }
+    public string? LogoUrl { get; set; }
+    /// <summary>The app may change its own look from its Settings (people with the AppTheme document).</summary>
+    public bool AllowInApp { get; set; }
+    public DateTime UpdatedAt { get; set; }
+    public string? UpdatedByUserId { get; set; }
+}
+
 /// <summary>Which API serves an app's documents (chosen on the app's page).</summary>
 public class AppApi
 {

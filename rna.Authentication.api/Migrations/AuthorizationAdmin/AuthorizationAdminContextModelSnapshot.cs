@@ -16,7 +16,7 @@ partial class AuthorizationAdminContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219234017_DocumentCatalog";
+    public override string LastMigrationId => "20261220013758_AppAppearance";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -113,6 +113,62 @@ partial class AuthorizationAdminContextModelSnapshot : ModelSnapshot
                 b.HasKey("AppId");
 
                 b.ToTable("AppApis");
+            });
+
+        modelBuilder.Entity("rna.Authorization.Application.Management.Data.AppAppearance", b =>
+            {
+                b.Property<int>("AppId")
+                    .HasColumnType("int");
+
+                b.Property<string>("Accent")
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<bool>("AllowInApp")
+                    .HasColumnType("bit");
+
+                b.Property<string>("Background")
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<string>("Corners")
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<string>("Density")
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<string>("DisplayName")
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<string>("LogoUrl")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<string>("Mode")
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<string>("Motion")
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
+
+                b.Property<string>("Tagline")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<DateTime>("UpdatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("UpdatedByUserId")
+                    .HasMaxLength(450)
+                    .HasColumnType("nvarchar(450)");
+
+                b.HasKey("AppId");
+
+                b.ToTable("AppAppearances");
             });
 
         modelBuilder.Entity("rna.Authorization.Application.Management.Data.GrantPolicy", b =>

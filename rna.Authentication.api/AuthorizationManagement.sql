@@ -13,6 +13,8 @@
     ApiDocumentReports,  The document catalog: each API writes the documents it protects when it starts (rna package
     ApiDocuments         0.10.112 and later); the Authorization app shows them on each app's page to register them.
     AppApis              Which API serves which app.
+    AppAppearances       Each app's look (theme and branding) from Authorization -> Settings, and whether the app
+                         may change it from its own Settings (AppTheme document).
     GrantPolicies        Admin rights: what holders of an Authorization-app role may give to other people (RoleId),
                          or that narrowed for one person (UserId). Rules is JSON.
 
@@ -143,6 +145,29 @@ BEGIN
         [LinkedAt]       datetime2     NOT NULL,
         [LinkedByUserId] nvarchar(450) NULL,
         CONSTRAINT [PK_AppApis] PRIMARY KEY ([AppId])
+    );
+END;
+GO
+
+-- Each app's look (Authorization -> Settings), read by every app; same as migration AppAppearance.
+IF OBJECT_ID(N'[dbo].[AppAppearances]', N'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[AppAppearances]
+    (
+        [AppId]           int            NOT NULL,
+        [Mode]            nvarchar(20)   NULL,
+        [Accent]          nvarchar(20)   NULL,
+        [Background]      nvarchar(20)   NULL,
+        [Corners]         nvarchar(20)   NULL,
+        [Density]         nvarchar(20)   NULL,
+        [Motion]          nvarchar(20)   NULL,
+        [DisplayName]     nvarchar(100)  NULL,
+        [Tagline]         nvarchar(200)  NULL,
+        [LogoUrl]         nvarchar(1000) NULL,
+        [AllowInApp]      bit            NOT NULL,
+        [UpdatedAt]       datetime2      NOT NULL,
+        [UpdatedByUserId] nvarchar(450)  NULL,
+        CONSTRAINT [PK_AppAppearances] PRIMARY KEY ([AppId])
     );
 END;
 GO

@@ -22,6 +22,7 @@ public class AuthorizationAdminContext(DbContextOptions<AuthorizationAdminContex
     public DbSet<ApiDocumentReport> ApiDocumentReports { get; set; } = null!;
     public DbSet<ApiDocument> ApiDocuments { get; set; } = null!;
     public DbSet<AppApi> AppApis { get; set; } = null!;
+    public DbSet<AppAppearance> AppAppearances { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -91,6 +92,22 @@ public class AuthorizationAdminContext(DbContextOptions<AuthorizationAdminContex
             b.Property(e => e.AppId).ValueGeneratedNever();
             b.Property(e => e.ApiName).HasMaxLength(200);
             b.Property(e => e.LinkedByUserId).HasMaxLength(450);
+        });
+
+        builder.Entity<AppAppearance>(b =>
+        {
+            b.ToTable("AppAppearances").HasKey(e => e.AppId);
+            b.Property(e => e.AppId).ValueGeneratedNever();
+            b.Property(e => e.Mode).HasMaxLength(20);
+            b.Property(e => e.Accent).HasMaxLength(20);
+            b.Property(e => e.Background).HasMaxLength(20);
+            b.Property(e => e.Corners).HasMaxLength(20);
+            b.Property(e => e.Density).HasMaxLength(20);
+            b.Property(e => e.Motion).HasMaxLength(20);
+            b.Property(e => e.DisplayName).HasMaxLength(100);
+            b.Property(e => e.Tagline).HasMaxLength(200);
+            b.Property(e => e.LogoUrl).HasMaxLength(1000);
+            b.Property(e => e.UpdatedByUserId).HasMaxLength(450);
         });
 
         // Every time here is stored in UTC; read back as UTC so it is sent with its zone and shown in local time.
