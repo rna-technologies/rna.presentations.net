@@ -8,7 +8,7 @@
 
   <ItemGroup>
     <!-- Same rna package and version as the Inventory API (accounting.net). -->
-    <PackageReference Include="rna.Core.Infrastructure" Version="0.10.111" />
+    <PackageReference Include="rna.Core.Infrastructure" Version="0.10.112" />
     <!-- The rna package brings the EF Core 10 SQL Server provider; EF Core 11 (from EF Design 11) needs the 11 provider, as in the Inventory. -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="11.0.1" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer.NetTopologySuite" Version="11.0.1" />
