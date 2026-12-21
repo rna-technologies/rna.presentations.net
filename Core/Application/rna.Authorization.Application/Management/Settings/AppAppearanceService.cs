@@ -21,7 +21,18 @@ public class AppAppearanceModel
     public bool AllowInApp { get; set; }
     /// <summary>The apps show the theme buttons (Appearance, light/dark). Off by default: everyone sees the app's look.</summary>
     public bool ShowThemeButtons { get; set; }
+    /// <summary>The page design: "elegant" (default) or "classic".</summary>
+    public string LayoutDesign { get; set; } = AppAppearanceService.DefaultLayoutDesign;
+    /// <summary>Where the design applies: "app" (the entire app, default) or "scope" (only the app, group and department lists; the rest of the app stays Classic).</summary>
+    public string LayoutScope { get; set; } = AppAppearanceService.DefaultLayoutScope;
     public DateTime? UpdatedAt { get; set; }
+}
+
+/// <summary>The page design and where it applies (Authorization → Settings → Appearance).</summary>
+public class AppLayoutModel
+{
+    public string? Design { get; set; }
+    public string? Scope { get; set; }
 }
 
 public class SaveAppAppearanceModel
@@ -51,6 +62,11 @@ public sealed class AppAppearanceService(AdminScope scope, AuthorizationAdminCon
 {
     /// <summary>The document that lets people change their app's look from inside the app.</summary>
     public const string InAppDocument = "AppTheme";
+
+    public const string DefaultLayoutDesign = "elegant";
+    public const string DefaultLayoutScope = "app";
+    private static readonly string[] LayoutDesigns = ["elegant", "classic"];
+    private static readonly string[] LayoutScopes = ["app", "scope"];
 
     private static readonly string[] Modes = ["light", "dark", "system"];
     private static readonly string[] Accents = ["auto", "royal", "ocean", "teal", "emerald", "violet", "rose", "amber", "graphite", "sky", "forest", "lime", "plum", "magenta", "crimson", "coral", "cocoa"];
@@ -107,7 +123,7 @@ public sealed class AppAppearanceService(AdminScope scope, AuthorizationAdminCon
         EnsureTable();
         var row = admin.AppAppearances.FirstOrDefault(r => r.AppId == app.Id);
         if (row is null) return;
-        if (row.ShowThemeButtons)
+        if (KeepsSwitches(row))
         {
             row.HasLook = false;
             row.Mode = row.Accent = row.Background = row.Corners = row.Density = row.Motion = null;
@@ -134,7 +150,7 @@ public sealed class AppAppearanceService(AdminScope scope, AuthorizationAdminCon
         row.ShowThemeButtons = show;
         row.UpdatedAt = DateTime.UtcNow;
         row.UpdatedByUserId = scope.UserId;
-        if (!show && !row.HasLook)
+        if (!row.HasLook && !KeepsSwitches(row))
         {
             admin.AppAppearances.Remove(row);
             admin.SaveChanges();
@@ -143,6 +159,38 @@ public sealed class AppAppearanceService(AdminScope scope, AuthorizationAdminCon
         admin.SaveChanges();
         return ToModel(app, row);
     }
+
+    /// <summary>The page design (Elegant or Classic) and where it applies; the look is left as it is.</summary>
+    public AppAppearanceModel SetLayout(int appId, AppLayoutModel model)
+    {
+        var app = ManagedApp(appId);
+        var design = Pick(model?.Design, LayoutDesigns, "design") ?? DefaultLayoutDesign;
+        var where = Pick(model?.Scope, LayoutScopes, "place for the design") ?? DefaultLayoutScope;
+        EnsureTable();
+        var row = admin.AppAppearances.FirstOrDefault(r => r.AppId == app.Id);
+        var isDefault = design == DefaultLayoutDesign && where == DefaultLayoutScope;
+        if (row is null)
+        {
+            if (isDefault) return ToModel(app, null);
+            admin.AppAppearances.Add(row = new AppAppearance { AppId = app.Id, HasLook = false });
+        }
+        // Defaults are stored as null, so rows from before keep meaning "Elegant, entire app".
+        row.LayoutDesign = design == DefaultLayoutDesign ? null : design;
+        row.LayoutScope = where == DefaultLayoutScope ? null : where;
+        row.UpdatedAt = DateTime.UtcNow;
+        row.UpdatedByUserId = scope.UserId;
+        if (!row.HasLook && !KeepsSwitches(row))
+        {
+            admin.AppAppearances.Remove(row);
+            admin.SaveChanges();
+            return ToModel(app, null);
+        }
+        admin.SaveChanges();
+        return ToModel(app, row);
+    }
+
+    /// <summary>A row without a look of its own is kept while it holds a switch: the theme buttons or a layout other than the default.</summary>
+    private static bool KeepsSwitches(AppAppearance row) => row.ShowThemeButtons || row.LayoutDesign is not null || row.LayoutScope is not null;
 
     // The app's own Settings (AppTheme document) ------------------------------------------------------------
 
@@ -267,6 +315,8 @@ public sealed class AppAppearanceService(AdminScope scope, AuthorizationAdminCon
         LogoUrl = row?.LogoUrl,
         AllowInApp = row?.AllowInApp ?? false,
         ShowThemeButtons = row?.ShowThemeButtons ?? false,
+        LayoutDesign = row?.LayoutDesign ?? DefaultLayoutDesign,
+        LayoutScope = row?.LayoutScope ?? DefaultLayoutScope,
         UpdatedAt = row?.UpdatedAt,
     };
 }

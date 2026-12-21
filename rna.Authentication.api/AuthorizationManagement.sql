@@ -15,7 +15,8 @@
     AppApis              Which API serves which app.
     AppAppearances       Each app's look (theme and branding) from Authorization -> Settings, and whether the app
                          may change it from its own Settings (AppTheme document).
-                         Also whether the apps show the theme buttons (ShowThemeButtons, off by default).
+                         Also whether the apps show the theme buttons (ShowThemeButtons, off by default), and the
+                         page design (LayoutDesign: Elegant or Classic) and where it applies (LayoutScope).
     AppProfileSettings   Which sections of My profile each app shows (Authorization -> Settings); no row: all.
     SignInRules          How people sign in: per app (app:{id}) or per person (user:{id}); no row: password or code, no second step.
     DirectorySettings    The Active Directory (LDAP) connection for signing in with a Windows password.
@@ -184,6 +185,14 @@ IF COL_LENGTH(N'dbo.AppAppearances', N'HasLook') IS NULL
     ALTER TABLE [dbo].[AppAppearances] ADD [HasLook] bit NOT NULL CONSTRAINT [DF_AppAppearances_HasLook] DEFAULT CAST(1 AS bit);
 IF COL_LENGTH(N'dbo.AppAppearances', N'ShowThemeButtons') IS NULL
     ALTER TABLE [dbo].[AppAppearances] ADD [ShowThemeButtons] bit NOT NULL CONSTRAINT [DF_AppAppearances_ShowThemeButtons] DEFAULT CAST(0 AS bit);
+GO
+
+-- Each app's page design (Elegant or Classic; null is Elegant) and where it applies (scope: only the app, group and
+-- department lists; app: the entire app; null is the entire app); same as migration AppLayout.
+IF COL_LENGTH(N'dbo.AppAppearances', N'LayoutDesign') IS NULL
+    ALTER TABLE [dbo].[AppAppearances] ADD [LayoutDesign] nvarchar(20) NULL;
+IF COL_LENGTH(N'dbo.AppAppearances', N'LayoutScope') IS NULL
+    ALTER TABLE [dbo].[AppAppearances] ADD [LayoutScope] nvarchar(20) NULL;
 GO
 
 -- Which sections of My profile each app shows (Authorization -> Settings); same as migration AppProfileSettings.

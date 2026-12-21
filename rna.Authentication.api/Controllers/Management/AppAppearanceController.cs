@@ -26,6 +26,10 @@ public class AppAppearanceController : RnaBaseController
     [HttpPut("theme-buttons")]
     public IActionResult PutThemeButtons([FromQuery] int appId, [FromBody] ThemeButtonsModel model) => Ok(Appearance.SetThemeButtons(appId, model?.Show ?? false));
 
+    /// <summary>The page design (Elegant or Classic) and whether it applies to the entire app or only the app, group and department lists.</summary>
+    [HttpPut("layout")]
+    public IActionResult PutLayout([FromQuery] int appId, [FromBody] AppLayoutModel model) => Ok(Appearance.SetLayout(appId, model));
+
     public class ThemeButtonsModel
     {
         public bool Show { get; set; }

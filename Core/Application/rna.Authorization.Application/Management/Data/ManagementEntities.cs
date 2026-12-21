@@ -97,6 +97,10 @@ public class AppAppearance
     public bool HasLook { get; set; } = true;
     /// <summary>The apps show the theme buttons (Appearance, light/dark), so each person may choose. Off by default.</summary>
     public bool ShowThemeButtons { get; set; }
+    /// <summary>The page design: "elegant" or "classic"; null is Elegant.</summary>
+    public string? LayoutDesign { get; set; }
+    /// <summary>Where the design applies: "scope" (only the app, group and department lists) or "app" (the entire app); null is the entire app.</summary>
+    public string? LayoutScope { get; set; }
     public DateTime UpdatedAt { get; set; }
     public string? UpdatedByUserId { get; set; }
 }

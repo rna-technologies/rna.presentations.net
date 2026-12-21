@@ -112,6 +112,8 @@ public class AuthorizationAdminContext(DbContextOptions<AuthorizationAdminContex
             b.Property(e => e.DisplayName).HasMaxLength(100);
             b.Property(e => e.Tagline).HasMaxLength(200);
             b.Property(e => e.LogoUrl).HasMaxLength(1000);
+            b.Property(e => e.LayoutDesign).HasMaxLength(20);
+            b.Property(e => e.LayoutScope).HasMaxLength(20);
             b.Property(e => e.UpdatedByUserId).HasMaxLength(450);
         });
 
